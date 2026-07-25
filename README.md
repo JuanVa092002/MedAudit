@@ -1,0 +1,98 @@
+# Auditor Médico Basado en IA — Capstone Samsung
+
+Sistema para que una IPS valide **historia clínica vs prefactura**, detecte inconsistencias y apoye la auditoría con reglas y modelos ML/DL.
+
+## Empieza aquí (10 minutos)
+
+| Paso | Qué hacer |
+|------|-----------|
+| 1 | Lee esta página |
+| 2 | Revisa [backend/docs/ARQUITECTURA.md](backend/docs/ARQUITECTURA.md) (diagrama del flujo) |
+| 3 | Revisa [backend/docs/DATOS.md](backend/docs/DATOS.md) (qué CSV es el oficial) |
+| 4 | Arranca el backend → [backend/README.md](backend/README.md) |
+| 5 | Explora la API en Swagger → http://localhost:8000/docs |
+
+## Estructura del repositorio
+
+```text
+Capstone_Project/
+├── README.md                 ← Estás aquí
+├── backend/                  ← API FastAPI (MVP listo)
+│   ├── README.md             ← Cómo correr y consumir la API
+│   ├── STRUCTURE.md          ← Mapa del código
+│   └── docs/                 ← Arquitectura, datos, decisiones, roadmap
+└── others/
+    ├── data/                 ← Dataset oficial unificado
+    └── data_entregada_IPS/   ← Solo referencia: estructura de carga IPS
+```
+
+## Equipo y responsabilidades
+
+| Rol | Qué construye | Documentación clave |
+|-----|---------------|-------------------|
+| **Backend** | API, ETL, persistencia, contratos ML | [backend/README.md](backend/README.md), [backend/docs/](backend/docs/) |
+| **Frontend** | UI para cajera/auditor (dashboard, upload, detalle) | Swagger `/docs`, [backend/app/schemas/](backend/app/schemas/) |
+| **ML / DL** | Modelos de detección de inconsistencias | [backend/app/ml/README.md](backend/app/ml/README.md), export CSV |
+| **Data / BI** | Power BI, Looker, reportes | [others/data/README.md](others/data/README.md), `GET /validaciones/export` |
+| **Data Engineer** | Calidad y transformación de datos IPS | [others/data_entregada_IPS/README.md](others/data_entregada_IPS/README.md), `app/services/etl.py` |
+| **Cybersecurity / PM** | Inventario, riesgos, alcance | [backend/docs/DECISIONES.md](backend/docs/DECISIONES.md), Swagger, `/health` |
+
+## Arranque rápido (backend)
+
+```bash
+cd backend
+uv sync
+uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+```
+
+| Recurso | URL |
+|---------|-----|
+| Swagger (contrato API) | http://localhost:8000/docs |
+| Health check | http://localhost:8000/health |
+| Metadata | http://localhost:8000/api/v1/meta |
+
+Al primer arranque, si la base está vacía, se carga `others/data/datos_unificados_validaciones.csv`.
+
+## Estado actual del MVP (backend)
+
+| Área | Estado |
+|------|--------|
+| API REST v1 | ✅ Listo |
+| Seed desde CSV unificado | ✅ Listo |
+| Upload IPS + ETL en background | ✅ Listo |
+| Validaciones: listar, filtrar, export, patch | ✅ Listo |
+| Inferencia ML/DL | ✅ Dummy (pendiente modelo real) |
+| Autenticación JWT | ⏳ Fase 2 |
+| Deploy producción (Render) | ⏳ Pendiente |
+| Frontend | ⏳ Carpeta aún no en el repo |
+
+Detalle de pendientes → [backend/docs/ROADMAP.md](backend/docs/ROADMAP.md).
+
+## Datos: regla de oro
+
+| Carpeta | ¿Es data del sistema? | Uso |
+|---------|----------------------|-----|
+| `others/data/datos_unificados_validaciones.csv` | **Sí** | Seed, API, BI, ML — única fuente de verdad |
+| `others/data_entregada_IPS/` | **No** | Solo ver qué columnas traen los CSV que sube la cajera |
+
+Más detalle → [backend/docs/DATOS.md](backend/docs/DATOS.md).
+
+## Tests
+
+```bash
+cd backend
+uv run pytest
+```
+
+## Índice de documentación
+
+| Documento | Contenido |
+|-----------|-----------|
+| [backend/docs/ARQUITECTURA.md](backend/docs/ARQUITECTURA.md) | Flujo end-to-end y componentes |
+| [backend/docs/DATOS.md](backend/docs/DATOS.md) | Datasets, columnas clave, reglas |
+| [backend/docs/DECISIONES.md](backend/docs/DECISIONES.md) | Por qué se eligió cada cosa |
+| [backend/docs/ROADMAP.md](backend/docs/ROADMAP.md) | Qué falta por hacer |
+| [backend/README.md](backend/README.md) | Endpoints, ejemplos, consumidores |
+| [backend/STRUCTURE.md](backend/STRUCTURE.md) | Mapa del código backend |
+| [others/data/README.md](others/data/README.md) | Dataset unificado oficial |
+| [others/data_entregada_IPS/README.md](others/data_entregada_IPS/README.md) | Formato de archivos de carga IPS |

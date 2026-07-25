@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[oc]
+*.egg-info/
+.venv/
+.pytest_cache/
+
+# Entorno
+.env
+.env.local
+
+# Backend runtime (no subir datos locales)
+backend/storage/*.db
+backend/storage/uploads/*
+!backend/storage/uploads/.gitkeep
+!backend/storage/.gitkeep
+!backend/storage/README.md
+
+# IDE / OS
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
