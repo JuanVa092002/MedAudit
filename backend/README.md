@@ -7,7 +7,19 @@ Backend FastAPI para el capstone **Auditor Médico Basado en IA**.
 > Después de la daily del equipo se pueden acotar campos; por ahora todo está disponible.
 
 Documentación del proyecto → [`../README.md`](../README.md) y [`docs/`](docs/)  
+**Setup equipo** → [`../EMPEZA_AQUI.md`](../EMPEZA_AQUI.md)  
 Mapa del código backend → [`STRUCTURE.md`](STRUCTURE.md)
+
+## Setup automático (recomendado)
+
+```bash
+cd backend
+bash scripts/setup.sh          # Linux / WSL / Git Bash
+# Windows PowerShell:
+powershell -ExecutionPolicy Bypass -File scripts\setup.ps1
+```
+
+Verificación: `uv run python -m app.ml.scripts.verificar_setup`
 
 ## Datos del proyecto
 

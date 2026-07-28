@@ -5,16 +5,26 @@ __pycache__/
 .venv/
 .pytest_cache/
 
-# Entorno
+# Entorno (NUNCA subir secretos; .env.example SI va en Git)
 .env
 .env.local
+**/.env
 
-# Backend runtime (no subir datos locales)
+# Backend runtime (datos locales de cada dev)
 backend/storage/*.db
 backend/storage/uploads/*
 !backend/storage/uploads/.gitkeep
 !backend/storage/.gitkeep
 !backend/storage/README.md
+
+# --- Modelos DL ---
+# Los PESOS no van a Git (~2 GB). Ver backend/app/ml/models/.gitignore
+backend/app/ml/models/**/.cache/
+
+# Reportes de eval locales; benchmark compartido en results/reference/
+backend/app/ml/results/eval_*.json
+backend/app/ml/results/eval_*.md
+!backend/app/ml/results/reference/**
 
 # IDE / OS
 .idea/

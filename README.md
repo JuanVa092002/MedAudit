@@ -2,15 +2,23 @@
 
 Sistema para que una IPS valide **historia clínica vs prefactura**, detecte inconsistencias y apoye la auditoría con reglas y modelos ML/DL.
 
-## Empieza aquí (10 minutos)
+## Empieza aquí (5 minutos)
+
+**→ [EMPEZA_AQUI.md](EMPEZA_AQUI.md)** — setup en un comando (Windows, Linux, WSL).
+
+| SO | Comando en `backend/` |
+|----|------------------------|
+| Linux / WSL / Git Bash | `bash scripts/setup.sh` |
+| Windows PowerShell | `powershell -ExecutionPolicy Bypass -File scripts\setup.ps1` |
+| Universal | `uv run python -m app.ml.scripts.setup_equipo` |
+
+Los pesos de modelos **no van en Git** (~2 GB). Cada dev los descarga con el script.
 
 | Paso | Qué hacer |
 |------|-----------|
-| 1 | Lee esta página |
-| 2 | Revisa [backend/docs/ARQUITECTURA.md](backend/docs/ARQUITECTURA.md) (diagrama del flujo) |
-| 3 | Revisa [backend/docs/DATOS.md](backend/docs/DATOS.md) (qué CSV es el oficial) |
-| 4 | Arranca el backend → [backend/README.md](backend/README.md) |
-| 5 | Explora la API en Swagger → http://localhost:8000/docs |
+| 1 | Setup con la tabla de arriba |
+| 2 | Revisa [backend/docs/ARQUITECTURA.md](backend/docs/ARQUITECTURA.md) |
+| 3 | Explora Swagger → http://localhost:8000/docs |
 
 ## Estructura del repositorio
 
@@ -41,7 +49,7 @@ Capstone_Project/
 
 ```bash
 cd backend
-uv sync
+bash scripts/setup.sh
 uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
@@ -61,7 +69,9 @@ Al primer arranque, si la base está vacía, se carga `others/data/datos_unifica
 | Seed desde CSV unificado | ✅ Listo |
 | Upload IPS + ETL en background | ✅ Listo |
 | Validaciones: listar, filtrar, export, patch | ✅ Listo |
-| Inferencia ML/DL | ✅ Dummy (pendiente modelo real) |
+| Inferencia ML/DL | ✅ Zero-Shot RoBERTa clínico + reglas CUPS |
+| Inferencia semántica | ✅ `POST /api/v1/inferencia/semantica` |
+| Setup cross-platform | ✅ `EMPEZA_AQUI.md` + scripts en `backend/scripts/` |
 | Autenticación JWT | ⏳ Fase 2 |
 | Deploy producción (Render) | ⏳ Pendiente |
 | Frontend | ⏳ Carpeta aún no en el repo |

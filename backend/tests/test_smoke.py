@@ -54,7 +54,29 @@ def test_estado_inferencia(cliente):
 def test_lista_modelos(cliente):
     respuesta = cliente.get("/api/v1/modelos")
     assert respuesta.status_code == 200
-    assert len(respuesta.json()["modelos"]) == 2
+    modelos = respuesta.json()["modelos"]
+    assert len(modelos) >= 2
+    nombres = {m["nombre"] for m in modelos}
+    assert "ml" in nombres
+    assert "zeroshot-roberta" in nombres
+
+
+def test_inferencia_semantica_regla_cups(cliente):
+    respuesta = cliente.post(
+        "/api/v1/inferencia/semantica",
+        json={
+            "diagnostico": "Neumonia, no especificada",
+            "procedimiento": "Radiografia de torax",
+            "cups_hc": "871111",
+            "cups_facturado": "881332",
+        },
+    )
+    assert respuesta.status_code == 200
+    datos = respuesta.json()
+    assert datos["clase_predicha"] == "CODIGO_NO_COINCIDE"
+    assert datos["semaforo"] == "ROJO"
+    assert datos["fuente"] == "regla_cups"
+    assert "justificacion" in datos
 
 
 def test_esquema_validaciones(cliente):

@@ -1,0 +1,2 @@
+# Scripts shell: siempre LF (evita errores en Git Bash / WSL en Windows)
+*.sh text eol=lf

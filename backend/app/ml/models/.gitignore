@@ -1,0 +1,7 @@
+# Pesos y artefactos pesados — descargar con descargar_modelo.py
+*.bin
+*.safetensors
+*.onnx
+*.h5
+*.msgpack
+.cache/

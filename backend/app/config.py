@@ -30,6 +30,24 @@ class Configuracion(BaseSettings):
     # Semilla inicial: siempre el CSV unificado en others/data/
     seed_csv_path: Path = CSV_UNIFICADO_OFICIAL
 
+    # Modelos DL locales (Hugging Face)
+    dl_model_path: Path = (
+        RAIZ_BACKEND / "app" / "ml" / "models" / "sentence_similarity_spanish_es"
+    )
+    dl_model_repo: str = "hiiamsid/sentence_similarity_spanish_es"
+    dl_distilbert_path: Path = (
+        RAIZ_BACKEND / "app" / "ml" / "models" / "distilbert_base_multilingual_cased"
+    )
+    dl_distilbert_repo: str = "distilbert/distilbert-base-multilingual-cased"
+    dl_beto_path: Path = (
+        RAIZ_BACKEND / "app" / "ml" / "models" / "bert_base_spanish_wwm_uncased"
+    )
+    dl_beto_repo: str = "dccuchile/bert-base-spanish-wwm-uncased"
+    dl_roberta_path: Path = (
+        RAIZ_BACKEND / "app" / "ml" / "models" / "roberta_base_biomedical_clinical_es"
+    )
+    dl_roberta_repo: str = "PlanTL-GOB-ES/roberta-base-biomedical-clinical-es"
+
     cors_origins: list[str] = [
         "http://localhost:3000",
         "http://localhost:5173",
