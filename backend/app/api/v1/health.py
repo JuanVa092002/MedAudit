@@ -3,9 +3,9 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.core.database import obtener_sesion_bd
-from app.schemas.health import RespuestaSalud, RespuestaMeta
 from app.ml.service import servicio_modelos
-from app.services.validaciones import obtener_id_carga_activa, obtener_resumen
+from app.schemas.health import RespuestaMeta, RespuestaSalud
+from app.services.validaciones import obtener_resumen
 
 router = APIRouter()
 

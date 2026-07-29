@@ -13,6 +13,7 @@ wheels/
 # Storage (runtime data)
 storage/*.db
 storage/uploads/*
+storage/e2e_output/
 !storage/uploads/.gitkeep
 !storage/.gitkeep
 !storage/README.md

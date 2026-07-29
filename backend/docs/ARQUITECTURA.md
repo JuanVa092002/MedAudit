@@ -75,9 +75,10 @@ Cajera sube 4–5 CSV  →  POST /api/v1/cargas
 |------|---------|-----------------|
 | HTTP | `app/api/v1/` | Rutas, validación de request, códigos HTTP |
 | Contratos | `app/schemas/` | Forma exacta del JSON (Pydantic) |
-| Negocio | `app/services/` | ETL, reglas, consultas, resúmenes |
+| Negocio | `app/services/` | ETL, reglas, consultas, resúmenes, plantillas de justificación |
 | Persistencia | `app/models/` + `app/core/database.py` | Tablas SQLAlchemy |
-| ML | `app/ml/` | Puerto + adapters + orquestación |
+| Conocimiento clínico | `app/ml/knowledge.py` | Relación CIE-10↔CUPS determinística (decide DIAGNOSTICO_NO_RELACIONADO) |
+| ML / DL | `app/ml/` | Adapters DL (RoBERTa, BETO, DistilBERT…), codificación CUPS (TextCNN/BETO), enriquecimiento IA del export |
 
 Regla: **la lógica de negocio no vive en los endpoints**. Los routers solo delegan a `services/`.
 
@@ -118,14 +119,31 @@ En producción (Render) el filesystem es efímero → migrar a Postgres u otro a
 ## Integración ML/DL (sin romper la API)
 
 ```text
-PuertoModeloAuditor (app/ml/port.py)
+PuertoModeloDl (app/ml/port.py)
         ▲
         │ implementan
-   dummy_ml.py / dummy_dl.py  →  reemplazar por modelo real
+   adapters/ (RoBERTa, BETO, DistilBERT, BERT español, dummy_ml)
         ▲
-        │ usa
-   service.py  →  inferir_validacion()
+        │ usa (registry + service)
+   service.py  →  inferir_validacion() / inferir_semantica()
         ▲
         │ expone
    api/v1/inferencia.py  →  NO cambiar rutas al integrar modelo
 ```
+
+### Enriquecimiento IA del export
+
+El endpoint `GET /api/v1/validaciones/export?incluir_ia=true` enriquece cada fila con etiquetas
+**multi-label** a partir de las 5 inconsistencias binarias (3 estructurales de `rules.py` +
+2 semánticas de la capa de conocimiento `knowledge.py`). La columna `alertas` lista las
+etiquetas activas y `severidad` toma la más crítica (sin cargar el modelo RoBERTa en este
+flujo, que es masivo). El compositor de justificación/acción (`_componer_auditoria_multilabel`)
+describe las inconsistencias sin afirmación clínica absoluta.
+
+### Capa de conocimiento determinística
+
+`app/ml/knowledge.py` decide la relación diagnóstico CIE-10 ↔ procedimiento CUPS sin DL:
+mapea capítulos CIE-10 y grupos CUPS a familias clínicas y emite `RELACIONADO` /
+`NO_RELACIONADO` / `SIN_EVIDENCIA`. Es la fuente de `DIAGNOSTICO_NO_RELACIONADO` en el
+enriquecimiento del export; el RoBERTa (coseno) queda solo como evidencia informativa en el
+endpoint ad-hoc `/inferencia/semantica`.

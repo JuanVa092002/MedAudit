@@ -37,10 +37,25 @@ Registro de decisiones para que el equipo no tenga que adivinar el *por qué*.
 
 | Decisión | Motivo |
 |----------|--------|
-| Patrón puerto (`PuertoModeloAuditor`) + adapters | MLE/DLE reemplazan dummy sin tocar rutas HTTP |
-| Modelos dummy en MVP | Desbloquear Frontend y flujo de auditoría antes del modelo real |
+| Patrón puerto (`PuertoModeloDl`) + adapters | DLE reemplaza el dummy sin tocar rutas HTTP |
+| Adapter dummy ML en MVP | Desbloquear Frontend y flujo de auditoría antes del modelo real |
+| Capa de conocimiento CIE-10/CUPS determinística (`knowledge.py`) | Decisiones audtables sin DL; el coseno RoBERTa queda solo como evidencia informativa |
+| Codificación CUPS automática (TextCNN + BETO) | Tarea DL del capstone; compara CNN con transfer learning vs transformer fine-tuned |
 | Inferencia por `id_validacion`, `id_detalle` o `id_atencion` | Flexibilidad según pantalla (línea vs atención completa) |
 | Guardar predicciones en tabla `predicciones` | Trazabilidad y métricas futuras |
+
+## Export con IA (multi-label)
+
+| Decisión | Motivo |
+|----------|--------|
+| `incluir_ia=true` como parámetro opcional del `/export` | Separar el dataset crudo (BI) del etiquetado (ML) sin romper consumidores existentes |
+| 5 columnas binarias (0/1) en `CONSTANT_CASE` | Modelo multi-label en lugar de una sola clase; un caso puede tener varias inconsistencias activas |
+| `alertas` (etiquetas activas separadas por ` \| `) en lugar de `alerta_principal`/`inconsistencia`/`descripcion_inconsistencia` | Listar todas las activas, no solo una; menos columnas redundantes |
+| `severidad` = la más crítica activa, o **vacía** si ninguna | Diferenciar visualmente "sin inconsistencia" de "consistente con baja severidad" |
+| `VALIDADO` se reCalcula a 0 si cualquiera de las 5 binarias está activa | Evitar contradicción (un caso con inconsistencia no puede estar validado) |
+| `justificacion` sin `ACCION:` inline (la acción va en `accion_recomendada`) | Separar descripción de acción; evitar duplicación de texto entre columnas |
+| Justificación de `DIAGNOSTICO_NO_RELACIONADO` sin afirmar clínica absoluta | La KB no pudo mapear los códigos; se menciona la discrepancia y se pide revisión humana, sin decir "no justifica clínicamente" |
+| Enriquecimiento sin cargar el RoBERTa | El export es masivo; la capa de conocimiento determinística decide y el compositor arma el texto, sin inferencia cara |
 
 ## Documentación
 

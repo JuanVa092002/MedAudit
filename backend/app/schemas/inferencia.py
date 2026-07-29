@@ -13,6 +13,7 @@ class SolicitudInferenciaSemantica(BaseModel):
     procedimiento: str
     cups_hc: str | None = None
     cups_facturado: str | None = None
+    cie10: str | None = None
 
 
 class RespuestaAlerta(BaseModel):

@@ -22,7 +22,7 @@ Estado del capstone y trabajo pendiente. Actualizar al cerrar cada sprint o dail
 |------|-------------|--------|
 | Frontend (dashboard, upload, detalle) | Frontend | ⏳ Repo sin carpeta `frontend/` aún |
 | Modelo ML tabular | ML Engineer | ⏳ Reemplazar `dummy_ml.py` |
-| Modelo DL | DL Engineer | ⏳ Reemplazar `dummy_dl.py` |
+| Modelo DL | DL Engineer | ✅ Adapters RoBERTa/BETO/DistilBERT + capstone TextCNN/BETO; ⏳ modelo real final |
 | Pipelines de datos | Data Engineer | ⏳ Mejorar ETL si IPS entrega formatos distintos |
 | Dashboards BI | Data / BI | ⏳ Conectar a export API |
 | Seguridad (auth, inventario) | Cybersecurity | ⏳ MVP sin JWT |

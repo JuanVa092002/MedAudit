@@ -51,7 +51,7 @@ def calcular_metricas_binarias(
     valor_predictivo_negativo = tn / (tn + fn) if (tn + fn) else 0.0
 
     metricas: dict[str, Any] = {
-        "n_muestras": int(len(yt)),
+        "n_muestras": len(yt),
         "positivos_reales": int(yt.sum()),
         "negativos_reales": int((yt == 0).sum()),
         "prevalencia": float(yt.mean()) if len(yt) else 0.0,
@@ -90,6 +90,57 @@ def calcular_metricas_binarias(
         metricas["pr_auc"] = None
 
     return metricas
+
+
+def calcular_metricas_multiclase(
+    y_true: list[int] | np.ndarray,
+    y_pred: list[int] | np.ndarray,
+    clases: list[str] | None = None,
+) -> dict[str, Any]:
+    """Métricas para clasificación multiclase (tarea de codificación clínica).
+
+    y_true / y_pred: índices de clase. ``clases`` (opcional) rotula filas y
+    matriz de confusión; si no se da, se usan las etiquetas numéricas.
+    """
+    yt = np.asarray(y_true, dtype=int)
+    yp = np.asarray(y_pred, dtype=int)
+    precision, recall, f1, soporte = precision_recall_fscore_support(
+        yt, yp, average=None, zero_division=0
+    )
+    precision_macro, recall_macro, f1_macro, _ = precision_recall_fscore_support(
+        yt, yp, average="macro", zero_division=0
+    )
+    precision_w, recall_w, f1_w, _ = precision_recall_fscore_support(
+        yt, yp, average="weighted", zero_division=0
+    )
+    etiquetas = list(clases) if clases else sorted(set(yt.tolist() + yp.tolist()))
+    cm = confusion_matrix(yt, yp, labels=list(range(len(etiquetas))))
+    por_clase = [
+        {
+            "clase": str(etiquetas[i]),
+            "precision": float(precision[i]),
+            "recall": float(recall[i]),
+            "f1": float(f1[i]),
+            "soporte": int(soporte[i]),
+        }
+        for i in range(len(etiquetas))
+    ]
+    return {
+        "n_muestras": len(yt),
+        "n_clases": len(etiquetas),
+        "accuracy": float(accuracy_score(yt, yp)),
+        "balanced_accuracy": float(balanced_accuracy_score(yt, yp)),
+        "precision_macro": float(precision_macro),
+        "recall_macro": float(recall_macro),
+        "f1_macro": float(f1_macro),
+        "precision_weighted": float(precision_w),
+        "recall_weighted": float(recall_w),
+        "f1_weighted": float(f1_w),
+        "mcc": float(matthews_corrcoef(yt, yp)) if len(np.unique(yt)) > 1 else 0.0,
+        "matriz_confusion": cm.tolist(),
+        "clases": [str(c) for c in etiquetas],
+        "por_clase": por_clase,
+    }
 
 
 def rankear_modelos(

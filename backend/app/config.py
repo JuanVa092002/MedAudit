@@ -1,7 +1,8 @@
 from pathlib import Path
+from typing import Annotated
 
 from pydantic import field_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 # Rutas base del proyecto
 RAIZ_BACKEND = Path(__file__).resolve().parent.parent
@@ -9,10 +10,6 @@ RAIZ_PROYECTO = RAIZ_BACKEND.parent
 
 # Dataset oficial del proyecto (única fuente de verdad para seed y estructura API)
 CSV_UNIFICADO_OFICIAL = RAIZ_PROYECTO / "others" / "data" / "datos_unificados_validaciones.csv"
-
-# Compatibilidad con imports existentes
-BACKEND_ROOT = RAIZ_BACKEND
-PROJECT_ROOT = RAIZ_PROYECTO
 
 
 class Configuracion(BaseSettings):
@@ -49,7 +46,7 @@ class Configuracion(BaseSettings):
     )
     dl_roberta_repo: str = "PlanTL-GOB-ES/roberta-base-biomedical-clinical-es"
 
-    cors_origins: list[str] = [
+    cors_origins: Annotated[list[str], NoDecode] = [
         "http://localhost:3000",
         "http://localhost:4200",
         "http://localhost:5173",
@@ -63,10 +60,10 @@ class Configuracion(BaseSettings):
 
     @field_validator("cors_origins", mode="before")
     @classmethod
-    def parsear_cors_origins(cls, valor: object) -> list[str]:
-        if isinstance(valor, str):
-            return [origen.strip() for origen in valor.split(",") if origen.strip()]
-        return valor  # type: ignore[return-value]
+    def _separar_cors(cls, v):
+        if isinstance(v, str):
+            return [o.strip() for o in v.split(",") if o.strip()]
+        return v
 
 
 settings = Configuracion()
