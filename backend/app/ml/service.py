@@ -5,8 +5,9 @@ import json
 from sqlalchemy.orm import Session
 
 from app.ml.adapters.dummy_ml import ModeloMlDummy
+from app.ml.knowledge import evaluar_relacion
 from app.ml.registry import construir_registry, listar_disponibles, obtener_modelo
-from app.ml.zeroshot_classifier import get_classifier
+from app.ml.zeroshot_classifier import ZeroShotSemanticClassifier, get_classifier
 from app.models.prediccion import Prediccion
 from app.models.validacion import Validacion
 from app.schemas.inferencia import (
@@ -21,6 +22,83 @@ from app.schemas.inferencia import (
 from app.services.explainer import get_explainer
 from app.services.rules import validacion_a_dict
 from app.services.validaciones import obtener_validaciones_por_atencion, resolver_validacion
+
+
+_SEPARADOR_SEGMENTO = " | "
+
+
+def _componer_auditoria_multilabel(
+    *,
+    cantidad_discordante: bool,
+    no_facturado: bool,
+    sin_soporte_clinico: bool,
+    diagnostico_no_relacionado: bool,
+    codigo_no_coincide: bool,
+    cantidad_realizada: int,
+    cantidad_facturada: int,
+    cups_hc: str,
+    cups_facturado: str,
+    diagnostico: str,
+    cie10: str,
+) -> tuple[str, str]:
+    """Compone justificacion y accion recomendada a partir de las 5 inconsistencias.
+
+    Las 5 inconsistencias son: CANTIDAD_DISCORDANTE, NO_FACTURADO,
+    SIN_SOPORTE_CLINICO, DIAGNOSTICO_NO_RELACIONADO y CODIGO_NO_COINCIDE.
+    Solo si las 5 estan en 0 se devuelve el texto de validacion consistente
+    ("Proceda con la radicacion sin observaciones").
+    """
+    segmentos: list[str] = []
+    acciones: list[str] = []
+
+    if cantidad_discordante:
+        segmentos.append(
+            f"ALERTA: Cantidad realizada ({cantidad_realizada}) difiere de la "
+            f"facturada ({cantidad_facturada})."
+        )
+        acciones.append("Verifique y concilie la cantidad antes de radicar.")
+
+    if no_facturado:
+        segmentos.append(
+            "ALERTA: El procedimiento de la historia clinica no aparece en la "
+            "prefactura."
+        )
+        acciones.append(
+            "Genere la prefactura correspondiente o retire el detalle si no aplica."
+        )
+
+    if sin_soporte_clinico:
+        segmentos.append(
+            "ALERTA: La prefactura no tiene soporte clinico asociado en la "
+            "historia clinica."
+        )
+        acciones.append("Adjunte el soporte clinico o retire el cobro.")
+
+    if diagnostico_no_relacionado:
+        segmentos.append(
+            f"ALERTA: No existe relacion clinica esperada entre el codigo CUPS "
+            f"({cups_facturado}) y el diagnostico '{diagnostico}' (CIE-10 {cie10})."
+        )
+        acciones.append(
+            "Un auditor medico debe revisar manualmente la justificacion clinica "
+            "antes de radicar."
+        )
+
+    if codigo_no_coincide:
+        segmentos.append(
+            f"ALERTA CRITICA: El codigo CUPS facturado '{cups_facturado}' no "
+            f"coincide con el registrado en la Historia Clinica '{cups_hc}'."
+        )
+        acciones.append(
+            "Verifique el codigo CUPS en la prefactura y corrija antes de radicar."
+        )
+
+    if not segmentos:
+        return (
+            "VALIDACION: Coincidencia estructural y semantica verificada.",
+            "Proceda con la radicacion sin observaciones.",
+        )
+    return _SEPARADOR_SEGMENTO.join(segmentos), _SEPARADOR_SEGMENTO.join(acciones)
 
 
 class ServicioModelos:
@@ -54,6 +132,7 @@ class ServicioModelos:
             request.procedimiento,
             cups_hc=request.cups_hc,
             cups_facturado=request.cups_facturado,
+            cie10=request.cie10,
         )
         explainer = get_explainer()
         just = explainer.generate_justificacion(
@@ -75,6 +154,75 @@ class ServicioModelos:
             scores=zs.get("scores"),
             modelo_usado=str(zs.get("modelo_usado", classifier.version)),
         )
+
+    def enriquecer_registros_con_ia(self, registros: list[dict]) -> list[dict]:
+        """Enriquece cada fila con etiquetas IA en formato multi-label.
+
+        Por cada registro añade:
+          - DIAGNOSTICO_NO_RELACIONADO (0/1, MAYUSCULAS, label binario)
+          - CODIGO_NO_COINCIDE        (0/1, MAYUSCULAS, label binario)
+          - justificacion             (minusculas, texto descriptivo)
+          - accion_recomendada        (minusculas, texto descriptivo)
+
+        La justificacion y la accion consideran las 5 inconsistencias
+        binarias (CANTIDAD_DISCORDANTE, NO_FACTURADO, SIN_SOPORTE_CLINICO,
+        DIAGNOSTICO_NO_RELACIONADO, CODIGO_NO_COINCIDE). Solo si las 5
+        estan en 0 se devuelve el texto "Proceda con la radicacion sin
+        observaciones". El orden final de las columnas en el CSV lo
+        define el endpoint de export (``ORDEN_COLUMNAS_EXPORT``).
+        """
+        norm = ZeroShotSemanticClassifier._normalizar_cups
+        for registro in registros:
+            cups_hc = registro.get("codigo_cups")
+            cups_facturado = registro.get("codigo_cups_facturado")
+            diagnostico = (registro.get("descripcion_diagnostico_atencion") or "").strip()
+            procedimiento = (
+                registro.get("descripcion_servicio_facturado")
+                or registro.get("descripcion")
+                or ""
+            ).strip()
+            cie10 = registro.get("diagnostico_principal_cie10_atencion")
+
+            a, b = norm(cups_hc), norm(cups_facturado)
+            cod_no_co = bool(a) and bool(b) and a != b
+
+            cant_disc = bool(registro.get("CANTIDAD_DISCORDANTE"))
+            no_fact = bool(registro.get("NO_FACTURADO"))
+            sin_sop = bool(registro.get("SIN_SOPORTE_CLINICO"))
+
+            if diagnostico and procedimiento:
+                kb = evaluar_relacion(
+                    diagnostico,
+                    procedimiento,
+                    cie10=cie10,
+                    cups=cups_hc or cups_facturado,
+                )
+                diag_no_rel = kb.estado == "NO_RELACIONADO"
+            else:
+                diag_no_rel = False
+
+            justificacion, accion = _componer_auditoria_multilabel(
+                cantidad_discordante=cant_disc,
+                no_facturado=no_fact,
+                sin_soporte_clinico=sin_sop,
+                diagnostico_no_relacionado=diag_no_rel,
+                codigo_no_coincide=cod_no_co,
+                cantidad_realizada=int(registro.get("cantidad_realizada") or 0),
+                cantidad_facturada=int(registro.get("cantidad_facturada") or 0),
+                cups_hc=str(cups_hc or ""),
+                cups_facturado=str(cups_facturado or ""),
+                diagnostico=diagnostico,
+                cie10=str(cie10 or ""),
+            )
+
+            registro["DIAGNOSTICO_NO_RELACIONADO"] = int(diag_no_rel)
+            registro["CODIGO_NO_COINCIDE"] = int(cod_no_co)
+            registro["justificacion"] = justificacion
+            registro["accion_recomendada"] = accion
+            registro["VALIDADO"] = int(
+                not (cant_disc or no_fact or sin_sop or diag_no_rel or cod_no_co)
+            )
+        return registros
 
     def _info_dl_activo(self) -> InfoModelo:
         disponibles = listar_disponibles(self._registry)

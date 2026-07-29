@@ -36,15 +36,29 @@ def test_codigo_no_coincide_por_regla_cups(classifier_sin_modelo):
 
 def test_cups_iguales_no_disparan_regla(classifier_sin_modelo):
     """Misma CUPS no debe forzar CODIGO_NO_COINCIDE por regla."""
-    # Sin modelo disponible, classify intentará cargar y fallará → ERROR
+    # La capa de conocimiento CIE-10/CUPS decide sin cargar pesos DL:
+    # infarto (I) + angioplastia coronaria (CUPS 39) → CONSISTENTE.
     resultado = classifier_sin_modelo.classify(
         diagnostico="Infarto agudo del miocardio",
         procedimiento="Angioplastia coronaria",
         cups_hc="391201",
         cups_facturado="391201",
     )
-    assert resultado["clase"] == "ERROR"
-    assert resultado["fuente"] == "error"
+    assert resultado["clase"] == "CONSISTENTE"
+    assert resultado["fuente"] in {"regla_cie10_cups", "regla_texto"}
+
+
+def test_knowledge_detecta_diagnostico_no_relacionado(classifier_sin_modelo):
+    """Capa de conocimiento: diagnóstico y procedimiento de sistemas distintos."""
+    resultado = classifier_sin_modelo.classify(
+        diagnostico="Lumbago no especificado",
+        procedimiento="Ecografia obstetrica",
+        cie10="M54",
+        cups_facturado="881332",
+    )
+    assert resultado["clase"] == "DIAGNOSTICO_NO_RELACIONADO"
+    assert resultado["semaforo"] == "ROJO"
+    assert resultado["fuente"] == "regla_cie10_cups"
 
 
 def test_explainer_codigo_incluye_accion():

@@ -8,7 +8,7 @@ Sistema de clasificación **Zero-Shot** para inconsistencias semánticas clínic
 | Capa | Componente | Rol |
 |------|------------|-----|
 | 1 | `app/services/rules.py` | Reglas determinísticas: `CANTIDAD_DISCORDANTE`, `NO_FACTURADO`, `SIN_SOPORTE_CLINICO` (**no modificar**) |
-| 2 | `app/ml/zeroshot_classifier.py` | RoBERTa biomédico + hipótesis NLI (Zero-Shot) |
+| 2 | `app/ml/knowledge.py` + `app/ml/zeroshot_classifier.py` | Decisión primaria por **capa de conocimiento CIE-10/CUPS** (determinística, auditable); el coseno RoBERTa queda como **evidencia informativa** secundaria, no decide la clase |
 | 3 | `app/services/explainer.py` | Plantillas determinísticas (sin LLM) |
 
 ### Modelo base
@@ -22,12 +22,14 @@ Sistema de clasificación **Zero-Shot** para inconsistencias semánticas clínic
 
 | Clase | Cómo se decide |
 |-------|----------------|
-| `CODIGO_NO_COINCIDE` | Preferente: regla exacta `cups_hc != cups_facturado`. Fallback: hipótesis Zero-Shot |
-| `DIAGNOSTICO_NO_RELACIONADO` | Similitud coseno del par vs hipótesis NLI |
-| `CONSISTENTE` | Ningún score de hipótesis supera el umbral mínimo (0.40) |
-| `REQUIERE_REVISION` | Plantilla Capa 3 cuando la confianza semántica es baja |
+| `CODIGO_NO_COINCIDE` | Regla exacta `cups_hc != cups_facturado` (preferente; no usa DL) |
+| `DIAGNOSTICO_NO_RELACIONADO` | Capa de conocimiento CIE-10/CUPS (`knowledge.evaluar_relacion`) → `NO_RELACIONADO` |
+| `CONSISTENTE` | Capa de conocimiento → `RELACIONADO`, o `SIN_EVIDENCIA` (sin alerta) |
+| `REQUIERE_REVISION` | Plantilla Capa 3 cuando la confianza es baja (<0.50) y la clase no es consistente |
 
-Semáforo: `ROJO` (≥0.65), `AMARILLO` (≥0.50), `VERDE` (resto / consistente).
+El coseno RoBERTa queda como **score informativo** en el dict de salida (`scores`)
+cuando no hay evidencia de conocimiento; **no decide la clase**. Semáforo:
+`ROJO` (≥0.65), `AMARILLO` (≥0.50), `VERDE` (resto / consistente).
 
 ## Instalación / pesos
 

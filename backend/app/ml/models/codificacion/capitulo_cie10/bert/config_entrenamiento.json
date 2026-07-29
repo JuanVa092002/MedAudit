@@ -1,0 +1,43 @@
+{
+  "max_len": 32,
+  "epochs": 6,
+  "batch": 16,
+  "lr": 2e-05,
+  "pacientes": 2,
+  "seed": 42,
+  "agrupar_por_texto": false,
+  "clases": [
+    "I",
+    "M",
+    "J",
+    "R",
+    "K",
+    "O",
+    "E",
+    "N",
+    "Z",
+    "H",
+    "C",
+    "A",
+    "S",
+    "F"
+  ],
+  "mapa_clases": {
+    "I": 0,
+    "M": 1,
+    "J": 2,
+    "R": 3,
+    "K": 4,
+    "O": 5,
+    "E": 6,
+    "N": 7,
+    "Z": 8,
+    "H": 9,
+    "C": 10,
+    "A": 11,
+    "S": 12,
+    "F": 13
+  },
+  "base_pretrained": "/home/n3vers4ydie/dev/capstone/backend/app/ml/models/bert_base_spanish_wwm_uncased",
+  "tarea": "capitulo_cie10"
+}

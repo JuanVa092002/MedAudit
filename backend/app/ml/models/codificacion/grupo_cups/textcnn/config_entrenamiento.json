@@ -1,0 +1,38 @@
+{
+  "max_len": 32,
+  "num_filtros": 100,
+  "kernels": [
+    3,
+    4,
+    5
+  ],
+  "dropout": 0.5,
+  "epochs": 25,
+  "batch": 32,
+  "lr": 0.001,
+  "pacientes": 4,
+  "seed": 42,
+  "agrupar_por_texto": false,
+  "clases": [
+    "89",
+    "90",
+    "88",
+    "39",
+    "93",
+    "87",
+    "99",
+    "73"
+  ],
+  "mapa_clases": {
+    "89": 0,
+    "90": 1,
+    "88": 2,
+    "39": 3,
+    "93": 4,
+    "87": 5,
+    "99": 6,
+    "73": 7
+  },
+  "embedding_origen": "/home/n3vers4ydie/dev/capstone/backend/app/ml/models/bert_base_spanish_wwm_uncased",
+  "tarea": "grupo_cups"
+}

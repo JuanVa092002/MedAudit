@@ -1,30 +1,138 @@
 import csv
 import io
-import json
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import JSONResponse, StreamingResponse
 from sqlalchemy.orm import Session
 
 from app.core.database import obtener_sesion_bd
-from app.schemas.inferencia import RespuestaInferencia
-from app.schemas.validacion import RegistroValidacion, RespuestaListaValidaciones, ActualizacionValidacion, ResumenValidaciones
 from app.ml.service import servicio_modelos
+from app.schemas.inferencia import RespuestaInferencia
+from app.schemas.validacion import (
+    ActualizacionValidacion,
+    RegistroValidacion,
+    RespuestaListaValidaciones,
+    ResumenValidaciones,
+)
 from app.services.validaciones import (
     aplicar_actualizacion,
+    calcular_total_paginas,
+    convertir_a_detalle,
+    convertir_a_lista,
+    listar_todas_validaciones,
+    listar_validaciones_servicio,
+    obtener_campos_esquema,
     obtener_resumen,
     obtener_validacion_por_detalle,
     obtener_validacion_por_id,
-    listar_todas_validaciones,
-    listar_validaciones_servicio,
     revalidar,
-    obtener_campos_esquema,
-    convertir_a_detalle,
-    convertir_a_lista,
-    calcular_total_paginas,
 )
 
 router = APIRouter()
+
+
+ORDEN_COLUMNAS_EXPORT: list[str] = [
+    # Identificadores
+    "id",
+    "carga_id",
+    "nota_auditor",
+    "id_detalle",
+    "id_atencion",
+    "id_prefactura",
+    "id_paciente_prefactura",
+    "id_paciente_atencion",
+    "id_paciente_unificado",
+    # Inconsistencias
+    "CANTIDAD_DISCORDANTE",
+    "NO_FACTURADO",
+    "SIN_SOPORTE_CLINICO",
+    "VALIDADO",
+    "DIAGNOSTICO_NO_RELACIONADO",
+    "CODIGO_NO_COINCIDE",
+    "alertas",
+    "severidad",
+    "estado_conciliacion",
+    # CUPS
+    "codigo_cups",
+    "codigo_cups_facturado",
+    "codigo_cups_unificado",
+    # CIE-10
+    "diagnostico_principal_cie10_atencion",
+    # Justificacion y accion
+    "justificacion",
+    "accion_recomendada",
+    # El resto
+    "tipo_item",
+    "descripcion",
+    "cantidad_realizada",
+    "fecha_registro",
+    "soporte_clinico",
+    "profesional_responsable",
+    "descripcion_servicio_facturado",
+    "cantidad_facturada",
+    "valor_unitario",
+    "valor_total",
+    "fecha_facturacion",
+    "eps",
+    "fecha_atencion_atencion",
+    "tipo_atencion_atencion",
+    "descripcion_diagnostico_atencion",
+    "medico_tratante_atencion",
+    "sede_atencion",
+    "eps_atencion",
+    "tipo_documento_paciente",
+    "edad_paciente",
+    "sexo_paciente",
+    "eps_paciente",
+    "tipo_afiliacion_paciente",
+    "ciudad_paciente",
+]
+
+CLAVES_IA_EXPORT: frozenset[str] = frozenset(
+    {
+        "DIAGNOSTICO_NO_RELACIONADO",
+        "CODIGO_NO_COINCIDE",
+        "justificacion",
+        "accion_recomendada",
+    }
+)
+
+
+def _aplicar_orden(records: list[dict], orden: list[str]) -> None:
+    """Reordena las claves de cada registro segun ``orden`` (in-place)."""
+    for rec in records:
+        nuevo: dict = {}
+        for clave in orden:
+            if clave in rec:
+                nuevo[clave] = rec[clave]
+        for clave, valor in rec.items():
+            if clave not in nuevo:
+                nuevo[clave] = valor
+        rec.clear()
+        rec.update(nuevo)
+
+
+_ALERTAS_SEVERIDAD: list[tuple[str, str]] = [
+    ("NO_FACTURADO", "ALTA"),
+    ("SIN_SOPORTE_CLINICO", "ALTA"),
+    ("CODIGO_NO_COINCIDE", "ALTA"),
+    ("CANTIDAD_DISCORDANTE", "MEDIA"),
+    ("DIAGNOSTICO_NO_RELACIONADO", "MEDIA"),
+]
+
+
+def _sintetizar_alertas_y_severidad(records: list[dict]) -> None:
+    """Reemplaza inconsistencia/descripcion_inconsistencia/alerta_principal por
+    ``alertas`` (etiquetas CONSTANT_CASE separadas por ' | ' o 'CONSISTENTE') y
+    recalcula ``severidad`` (la mas critica de las activas, o vacia)."""
+    for rec in records:
+        rec.pop("inconsistencia", None)
+        rec.pop("descripcion_inconsistencia", None)
+        rec.pop("alerta_principal", None)
+        activas = [nombre for nombre, _ in _ALERTAS_SEVERIDAD if rec.get(nombre)]
+        sevs = {sev for nombre, sev in _ALERTAS_SEVERIDAD if rec.get(nombre)}
+        rec["alertas"] = " | ".join(activas) if activas else "CONSISTENTE"
+        rec["severidad"] = "ALTA" if "ALTA" in sevs else ("MEDIA" if sevs else "")
 
 
 def _resolver_validacion_ruta(db: Session, id_value: str):
@@ -116,6 +224,7 @@ def exportar_validaciones(
     eps: str | None = None,
     alerta: str | None = None,
     severidad: str | None = None,
+    incluir_ia: bool = Query(False, description="Añade predicción IA + justificación por fila"),
     db: Session = Depends(obtener_sesion_bd),
 ):
     """
@@ -138,12 +247,16 @@ def exportar_validaciones(
     )
     records = [r.model_dump() for r in convertir_a_lista(rows)]
 
-    # Aplanar banderas anidadas para herramientas tipo Excel/BI
     for rec in records:
-        flags = rec.pop("flags", {}) or {}
-        rec["flags_cantidad_discordante"] = flags.get("cantidad_discordante")
-        rec["flags_no_facturado"] = flags.get("no_facturado")
-        rec["flags_sin_soporte_clinico"] = flags.get("sin_soporte_clinico")
+        rec.pop("flags", None)
+
+    if incluir_ia:
+        servicio_modelos.enriquecer_registros_con_ia(records)
+
+    _sintetizar_alertas_y_severidad(records)
+
+    fieldnames = [c for c in ORDEN_COLUMNAS_EXPORT if incluir_ia or c not in CLAVES_IA_EXPORT]
+    _aplicar_orden(records, fieldnames)
 
     if format == "json":
         return JSONResponse(
@@ -162,7 +275,7 @@ def exportar_validaciones(
         )
 
     output = io.StringIO()
-    writer = csv.DictWriter(output, fieldnames=list(records[0].keys()), extrasaction="ignore")
+    writer = csv.DictWriter(output, fieldnames=fieldnames, extrasaction="ignore")
     writer.writeheader()
     writer.writerows(records)
     output.seek(0)
