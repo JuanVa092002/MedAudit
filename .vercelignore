@@ -1,0 +1,10 @@
+backend/
+others/
+.git/
+**/.venv/
+**/__pycache__/
+**/*.db
+**/.pytest_cache/
+Frontend/Frontend/node_modules/
+Frontend/Frontend/dist/
+Frontend/Frontend/.angular/

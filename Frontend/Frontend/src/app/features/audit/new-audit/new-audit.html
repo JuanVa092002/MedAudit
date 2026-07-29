@@ -1,0 +1,244 @@
+<section class="new-audit">
+
+  <header class="page-heading">
+
+    <div>
+      <span class="eyebrow">
+        NUEVA AUDITORÍA
+      </span>
+
+      <h1>
+        Preparar auditoría clínica
+      </h1>
+
+      <p>
+        Selecciona cómo deseas proporcionar la información
+        para iniciar el proceso de auditoría.
+      </p>
+    </div>
+
+    <button
+      type="button"
+      class="back-button"
+      (click)="goBack()"
+    >
+      ← Volver
+    </button>
+
+  </header>
+
+
+  <section class="mode-selection">
+
+    <button
+      type="button"
+      class="mode-card"
+      [class.mode-card--active]="inputMode === 'unified'"
+      (click)="selectMode('unified')"
+    >
+
+      <span class="mode-card__icon">
+        ▦
+      </span>
+
+      <span class="mode-card__content">
+
+        <strong>
+          Dataset unificado
+        </strong>
+
+        <span>
+          Carga una única base de datos ya consolidada.
+        </span>
+
+      </span>
+
+      <span class="mode-card__radio">
+        {{ inputMode === 'unified' ? '✓' : '' }}
+      </span>
+
+    </button>
+
+
+    <button
+      type="button"
+      class="mode-card"
+      [class.mode-card--active]="inputMode === 'separated'"
+      (click)="selectMode('separated')"
+    >
+
+      <span class="mode-card__icon">
+        ⧉
+      </span>
+
+      <span class="mode-card__content">
+
+        <strong>
+          Bases independientes
+        </strong>
+
+        <span>
+          Carga las cuatro bases originales por separado.
+        </span>
+
+      </span>
+
+      <span class="mode-card__radio">
+        {{ inputMode === 'separated' ? '✓' : '' }}
+      </span>
+
+    </button>
+
+  </section>
+
+
+  @if (inputMode === 'unified') {
+
+    <section class="upload-section">
+
+      <div class="section-heading">
+
+        <div>
+          <span class="eyebrow">
+            DATASET
+          </span>
+
+          <h2>
+            Dataset unificado
+          </h2>
+
+          <p>
+            Selecciona el archivo consolidado que será enviado
+            al proceso de auditoría.
+          </p>
+        </div>
+
+      </div>
+
+
+      <app-file-dropzone
+        label="Dataset unificado"
+        description="CSV o XLSX · Máximo 10 MB"
+        [showHeader]="false"
+        (fileValidated)="onUnifiedFile($event)"
+      />
+
+    </section>
+
+  }
+
+
+  @if (inputMode === 'separated') {
+
+    <section class="upload-section">
+
+      <div class="section-heading">
+
+        <div>
+          <span class="eyebrow">
+            BASES DE DATOS
+          </span>
+
+          <h2>
+            Cargar bases independientes
+          </h2>
+
+          <p>
+            Proporciona las cuatro bases necesarias para
+            realizar la integración de los datos.
+          </p>
+        </div>
+
+        <div class="upload-counter">
+          <strong>
+            {{ getUploadedCount() }}/4
+          </strong>
+
+          <span>
+            bases cargadas
+          </span>
+        </div>
+
+      </div>
+
+
+      <div class="datasets-grid">
+
+        @for (dataset of datasets; track dataset.type) {
+
+          <article class="dataset-card">
+
+            <div class="dataset-card__header">
+
+              <div>
+                <h3>
+                  {{ dataset.label }}
+                </h3>
+
+                <p>
+                  {{ dataset.description }}
+                </p>
+              </div>
+
+              @if (separatedFiles[dataset.type]) {
+
+                <span class="dataset-card__check">
+                  ✓
+                </span>
+
+              }
+
+            </div>
+
+            <app-file-dropzone
+              [label]="dataset.label"
+              description="CSV o XLSX · Máximo 10 MB"
+              [showHeader]="false"
+              (fileValidated)="onDatasetFile(dataset.type, $event)"
+            />
+
+          </article>
+
+        }
+
+      </div>
+
+    </section>
+
+  }
+
+
+  <footer class="audit-actions">
+
+    <div>
+
+      @if (inputMode === 'separated') {
+
+        <span class="progress-text">
+          {{ getUploadedCount() }} de 4 bases preparadas
+        </span>
+
+      } @else {
+
+        <span class="progress-text">
+          {{ unifiedFile ? 'Archivo preparado' : 'Archivo pendiente' }}
+        </span>
+
+      }
+
+    </div>
+
+
+    <button
+      type="button"
+      class="continue-button"
+      [disabled]="!canContinue()"
+      (click)="continueAudit()"
+    >
+      Continuar
+      <span>→</span>
+    </button>
+
+  </footer>
+
+</section>

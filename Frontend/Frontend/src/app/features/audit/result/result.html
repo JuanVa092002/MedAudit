@@ -1,0 +1,325 @@
+<section class="result-page">
+
+  <header class="result-header">
+
+    <div>
+
+      <span class="eyebrow">
+        RESULTADO DE AUDITORÍA
+      </span>
+
+      <div class="title-row">
+
+        <div>
+          <h1>
+            Auditoría completada
+          </h1>
+
+          <p>
+            El proceso de auditoría ha finalizado correctamente.
+            Consulta el resumen de los hallazgos identificados.
+          </p>
+        </div>
+
+        <span class="completed-badge">
+          <span>✓</span>
+          Completada
+        </span>
+
+      </div>
+
+    </div>
+
+  </header>
+
+
+  <section class="audit-meta">
+
+    <div class="meta-item">
+      <span>ID DE AUDITORÍA</span>
+      <strong>
+        {{ result?.auditId ?? '—' }}
+      </strong>
+    </div>
+
+    <div class="meta-item">
+      <span>ESTADO</span>
+      <strong>Procesamiento finalizado</strong>
+    </div>
+
+    <div class="meta-item">
+      <span>FECHA</span>
+      <strong>
+        {{ result?.createdAt ?? '—' }}
+      </strong>
+    </div>
+
+  </section>
+
+
+  <section class="summary-section">
+
+    <div class="section-heading">
+
+      <div>
+        <span class="eyebrow">
+          RESUMEN
+        </span>
+
+        <h2>
+          Resultado general
+        </h2>
+
+        <p>
+          Indicadores generados a partir de la auditoría procesada.
+        </p>
+      </div>
+
+    </div>
+
+
+    <div class="metrics-grid">
+
+      <article class="metric-card">
+
+        <span class="metric-card__label">
+          Registros analizados
+        </span>
+
+        <strong>
+          {{ result?.totalRecords ?? '—' }}
+        </strong>
+
+        <span class="metric-card__description">
+          Total de registros procesados
+        </span>
+
+      </article>
+
+
+      <article class="metric-card metric-card--success">
+
+        <span class="metric-card__label">
+          Consistentes
+        </span>
+
+        <strong>
+          {{ result?.consistentRecords ?? '—' }}
+        </strong>
+
+        <span class="metric-card__description">
+          Registros sin inconsistencias
+        </span>
+
+      </article>
+
+
+      <article class="metric-card metric-card--danger">
+
+        <span class="metric-card__label">
+          Inconsistentes
+        </span>
+
+        <strong>
+          {{ result?.inconsistentRecords ?? '—' }}
+        </strong>
+
+        <span class="metric-card__description">
+          Registros con hallazgos
+        </span>
+
+      </article>
+
+
+      <article class="metric-card metric-card--warning">
+
+        <span class="metric-card__label">
+          Impacto potencial
+        </span>
+
+        <strong>
+          {{ result?.potentialLeakage ?? '—' }}
+        </strong>
+
+        <span class="metric-card__description">
+          Valor identificado
+        </span>
+
+      </article>
+
+    </div>
+
+  </section>
+
+
+  <section class="findings-section">
+
+    <div class="section-heading">
+
+      <div>
+        <span class="eyebrow">
+          HALLAZGOS
+        </span>
+
+        <h2>
+          Inconsistencias detectadas
+        </h2>
+
+        <p>
+          Clasificación de los principales tipos de hallazgo.
+        </p>
+      </div>
+
+    </div>
+
+
+    <div class="findings-grid">
+
+      <article class="finding-card">
+
+        <div class="finding-card__icon">
+          #
+        </div>
+
+        <div>
+          <span>
+            CANTIDAD DISCORDANTE
+          </span>
+
+          <strong>
+            {{ result?.cantidadDiscordante ?? '—' }}
+          </strong>
+
+          <p>
+            Diferencias identificadas en las cantidades registradas.
+          </p>
+        </div>
+
+      </article>
+
+
+      <article class="finding-card">
+
+        <div class="finding-card__icon">
+          $
+        </div>
+
+        <div>
+          <span>
+            NO FACTURADO
+          </span>
+
+          <strong>
+            {{ result?.noFacturado ?? '—' }}
+          </strong>
+
+          <p>
+            Registros que presentan posibles inconsistencias de facturación.
+          </p>
+        </div>
+
+      </article>
+
+
+      <article class="finding-card">
+
+        <div class="finding-card__icon">
+          !
+        </div>
+
+        <div>
+          <span>
+            SIN SOPORTE CLÍNICO
+          </span>
+
+          <strong>
+            {{ result?.sinSoporteClinico ?? '—' }}
+          </strong>
+
+          <p>
+            Registros que requieren revisión del soporte clínico.
+          </p>
+        </div>
+
+      </article>
+
+
+      <article class="finding-card">
+
+        <div class="finding-card__icon">
+          ✓
+        </div>
+
+        <div>
+          <span>
+            VALIDADOS
+          </span>
+
+          <strong>
+            {{ result?.validatedRecords ?? '—' }}
+          </strong>
+
+          <p>
+            Registros que superaron las validaciones establecidas.
+          </p>
+        </div>
+
+      </article>
+
+    </div>
+
+  </section>
+
+
+  <section class="result-actions">
+
+    <div>
+
+      <span class="eyebrow">
+        SIGUIENTE PASO
+      </span>
+
+      <h2>
+        Explora el análisis completo
+      </h2>
+
+      <p>
+        Consulta las visualizaciones y métricas detalladas
+        disponibles en el panel analítico.
+      </p>
+
+    </div>
+
+
+    <div class="actions">
+
+      <button
+        type="button"
+        class="button button--secondary"
+        (click)="goToHistory()"
+      >
+        Ver historial
+      </button>
+
+      <button
+        type="button"
+        class="button button--primary"
+        (click)="goToAnalytics()"
+      >
+        Ver análisis
+        <span>→</span>
+      </button>
+
+      <button
+        type="button"
+        class="button button--ghost"
+        (click)="newAudit()"
+      >
+        Nueva auditoría
+      </button>
+
+    </div>
+
+  </section>
+
+</section>

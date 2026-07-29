@@ -1,0 +1,79 @@
+:root {
+  /* Brand */
+  --color-primary: #173f4f;
+  --color-primary-dark: #102f3b;
+  --color-primary-soft: #e8f1f3;
+
+  --color-accent: #2c8c87;
+  --color-accent-soft: #e4f3f1;
+
+  /* Semantic */
+  --color-success: #2e7d5b;
+  --color-success-soft: #e7f4ed;
+
+  --color-warning: #b7791f;
+  --color-warning-soft: #fff5df;
+
+  --color-danger: #c44b4b;
+  --color-danger-soft: #fbeaea;
+
+  /* Background */
+  --color-background: #f5f7f8;
+  --color-surface: #ffffff;
+  --color-surface-soft: #f8fafb;
+
+  /* Text */
+  --color-text: #17262d;
+  --color-text-secondary: #617078;
+  --color-text-muted: #8b989e;
+
+  /* Borders */
+  --color-border: #e1e8eb;
+  --color-border-light: #edf1f3;
+
+  /* Shadows */
+  --shadow-sm: 0 1px 3px rgba(23, 38, 45, 0.06);
+  --shadow-md: 0 8px 24px rgba(23, 38, 45, 0.08);
+
+  /* Radius */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+
+  /* Layout */
+  --sidebar-width: 248px;
+  --header-height: 72px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+}
+
+body {
+  background: var(--color-background);
+  color: var(--color-text);
+
+  font-family:
+    Inter,
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif;
+
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}

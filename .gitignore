@@ -32,3 +32,14 @@ backend/app/ml/results/eval_*.md
 *.swp
 .DS_Store
 Thumbs.db
+
+# Vercel local
+.vercel/
+.env.local
+
+# Frontend (Angular)
+Frontend/Frontend/node_modules/
+Frontend/Frontend/dist/
+Frontend/Frontend/.angular/
+.vercel
+.env*

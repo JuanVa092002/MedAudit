@@ -1,0 +1,127 @@
+<div class="file-field">
+
+  @if (showHeader) {
+
+    <div class="file-field__header">
+      <div>
+
+        <span class="file-field__label">
+          {{ label }}
+        </span>
+
+      </div>
+    </div>
+
+  }
+
+  <span class="file-field__description">
+    {{ description }}
+  </span>
+
+  @if (state === 'empty' || state === 'invalid') {
+
+    <label
+      class="dropzone"
+      [class.dropzone--error]="state === 'invalid'"
+      (dragover)="onDragOver($event)"
+      (drop)="onDrop($event)"
+    >
+
+      <input
+        type="file"
+        accept=".csv,.xlsx"
+        (change)="onFileSelected($event)"
+      />
+
+      <div class="dropzone__icon">
+        ↑
+      </div>
+
+      <div class="dropzone__content">
+
+        <strong>
+          Selecciona un archivo
+        </strong>
+
+        <span>
+          o arrástralo aquí
+        </span>
+
+      </div>
+
+    </label>
+
+  }
+
+
+  @if (state === 'validating') {
+
+    <div class="file-status file-status--loading">
+
+      <div class="file-status__spinner"></div>
+
+      <div>
+        <strong>
+          Validando archivo
+        </strong>
+
+        <span>
+          Comprobando formato y tamaño...
+        </span>
+      </div>
+
+    </div>
+
+  }
+
+
+  @if (state === 'valid' && selectedFile) {
+
+    <div class="file-status file-status--success">
+
+      <div class="file-status__icon">
+        ✓
+      </div>
+
+      <div class="file-status__content">
+
+        <strong>
+          {{ selectedFile.name }}
+        </strong>
+
+        <span>
+          {{ formatFileSize(selectedFile.size) }}
+        </span>
+
+      </div>
+
+      <button
+        type="button"
+        class="file-status__remove"
+        (click)="removeFile()"
+      >
+        ×
+      </button>
+
+    </div>
+
+  }
+
+
+  @if (state === 'invalid' && errorMessage) {
+
+    <div class="file-error">
+
+      <span class="file-error__icon">
+        !
+      </span>
+
+      <span>
+        {{ errorMessage }}
+      </span>
+
+    </div>
+
+  }
+
+</div>

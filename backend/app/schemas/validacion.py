@@ -98,6 +98,7 @@ class ResumenValidaciones(BaseModel):
     total_inconsistencias: int
     total_atenciones_con_alerta: int
     pct_validado: float
+    valor_inconsistencias: float = 0.0
     carga_activa: str | None = None
     por_estado: dict[str, int]
     por_flag: dict[str, int]

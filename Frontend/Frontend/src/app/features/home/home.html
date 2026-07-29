@@ -1,0 +1,217 @@
+<section class="home">
+
+  <app-page-header
+    eyebrow="Auditoría clínica inteligente"
+    title="Centro de auditoría"
+    description="Analiza información clínica y administrativa para detectar inconsistencias antes de la facturación."
+  >
+
+    <a
+      routerLink="/audit/new"
+      class="primary-action"
+    >
+      <span>+</span>
+      Nueva auditoría
+    </a>
+
+  </app-page-header>
+
+
+  <section class="metrics-grid">
+
+    <app-metric-card
+      label="Auditorías realizadas"
+      [value]="metrics.audits"
+      description="Procesos completados"
+    />
+
+    <app-metric-card
+      label="Inconsistencias"
+      [value]="metrics.inconsistencies"
+      description="Hallazgos detectados"
+      variant="danger"
+    />
+
+    <app-metric-card
+      label="Casos consistentes"
+      [value]="metrics.consistent"
+      description="Sin inconsistencias detectadas"
+      variant="success"
+    />
+
+    <app-metric-card
+      label="Impacto potencial"
+      [value]="
+        metrics.potentialLeakage !== null
+          ? '$ ' + metrics.potentialLeakage
+          : null
+      "
+      description="Valor estimado identificado"
+      variant="warning"
+    />
+
+  </section>
+
+
+  <section class="workspace-grid">
+
+    <article class="welcome-card">
+
+      <div class="welcome-card__content">
+
+        <span class="welcome-card__eyebrow">
+          NUEVA AUDITORÍA
+        </span>
+
+        <h2>
+          Comienza una nueva revisión
+        </h2>
+
+        <p>
+          Carga un archivo Excel o CSV para iniciar el proceso
+          de validación y análisis.
+        </p>
+
+        <a
+          routerLink="/audit/new"
+          class="secondary-action"
+        >
+          Comenzar auditoría
+          <span>→</span>
+        </a>
+
+      </div>
+
+      <div class="welcome-card__visual">
+        <div class="visual-ring visual-ring--outer"></div>
+        <div class="visual-ring visual-ring--inner"></div>
+
+        <div class="visual-center">
+          <span>✓</span>
+        </div>
+      </div>
+
+    </article>
+
+
+    <article class="status-card">
+
+      <div class="status-card__header">
+
+        <div>
+          <span class="status-card__eyebrow">
+            SISTEMA
+          </span>
+
+          <h2>
+            Estado de servicios
+          </h2>
+        </div>
+
+        <span class="online-badge">
+          Operativo
+        </span>
+
+      </div>
+
+      <div class="service-row">
+        <span>Frontend</span>
+        <span class="service-status">
+          <i></i>
+          Disponible
+        </span>
+      </div>
+
+      <div class="service-row">
+        <span>Data</span>
+        <span
+          class="service-status"
+          [class.service-status--pending]="dataStatus === 'pending'"
+          [class.service-status--danger]="dataStatus === 'error'"
+        >
+          <i></i>
+          @if (dataStatus === 'ok') { Disponible }
+          @else if (dataStatus === 'error') { Sin datos }
+          @else { Verificando… }
+        </span>
+      </div>
+
+      <div class="service-row">
+        <span>API</span>
+        <span
+          class="service-status"
+          [class.service-status--pending]="apiStatus === 'pending'"
+          [class.service-status--danger]="apiStatus === 'error'"
+        >
+          <i></i>
+          @if (apiStatus === 'ok') { Disponible }
+          @else if (apiStatus === 'error') { No disponible }
+          @else { Verificando… }
+        </span>
+      </div>
+
+      <div class="service-row">
+        <span>ML / DL</span>
+        <span
+          class="service-status"
+          [class.service-status--pending]="mlStatus === 'pending'"
+          [class.service-status--danger]="mlStatus === 'error'"
+        >
+          <i></i>
+          @if (mlStatus === 'ok') { Disponible }
+          @else if (mlStatus === 'error') { No disponible }
+          @else { Verificando… }
+        </span>
+      </div>
+
+    </article>
+
+  </section>
+
+
+  <section class="activity-section">
+
+    <div class="section-heading">
+
+      <div>
+        <span>SEGUIMIENTO</span>
+        <h2>Actividad reciente</h2>
+      </div>
+
+      <a routerLink="/audit/history">
+        Ver historial
+      </a>
+
+    </div>
+
+    @if (recentCargas.length > 0) {
+
+      <div class="activity-list">
+        @for (carga of recentCargas; track carga.carga_id) {
+          <article class="activity-item">
+            <strong>{{ carga.carga_id }}</strong>
+            <span>{{ carga.mensaje_usuario }}</span>
+            <small>{{ formatFecha(carga) }}</small>
+          </article>
+        }
+      </div>
+
+    } @else {
+
+    <div class="empty-state">
+
+      <div class="empty-state__icon">
+        +
+      </div>
+
+      <h3>
+        Todavía no hay auditorías
+      </h3>
+
+    </div>
+
+    }
+
+  </section>
+
+</section>
