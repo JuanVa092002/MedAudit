@@ -16,6 +16,13 @@
 
   </app-page-header>
 
+  @if (!apiConfigured) {
+    <p class="api-pending-banner">
+      Backend en AWS pendiente de conectar. Cuando esté desplegado, configura
+      <code>API_URL</code> en Vercel y redeploya.
+    </p>
+  }
+
 
   <section class="metrics-grid">
 

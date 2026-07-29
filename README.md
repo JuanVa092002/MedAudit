@@ -68,7 +68,7 @@ npm start
 | Recurso | URL |
 |---------|-----|
 | App Angular | http://localhost:4200 |
-| App en Vercel (producción) | https://capstone-auditor-medico.vercel.app |
+| App en Vercel (producción) | https://auditor-medico-kamui.vercel.app |
 | Swagger (contrato API) | http://localhost:8000/docs |
 | Health check | http://localhost:8000/health |
 | Metadata | http://localhost:8000/api/v1/meta |
@@ -92,20 +92,29 @@ Al primer arranque, si la base está vacía, se carga `others/data/datos_unifica
 
 Detalle de pendientes → [backend/docs/ROADMAP.md](backend/docs/ROADMAP.md).
 
-## Deploy frontend (Vercel)
+## Deploy frontend (Vercel) + backend (AWS)
 
-Producción: **https://capstone-auditor-medico.vercel.app**
+| Capa | URL / destino |
+|------|----------------|
+| Frontend | **https://auditor-medico-kamui.vercel.app** |
+| Backend + DL | AWS (pendiente) |
 
-El monorepo incluye `vercel.json` en la raíz (build en `Frontend/Frontend/`). Variables en Vercel → **Settings → Environment Variables**:
+Guía completa → [backend/docs/DEPLOY_PRODUCCION.md](backend/docs/DEPLOY_PRODUCCION.md)
 
-| Variable | Ejemplo |
-|----------|---------|
-| `API_URL` | `https://tu-backend.com/api/v1` |
-| `HEALTH_URL` | `https://tu-backend.com/health` |
+### Variables en Vercel (Settings → Environment Variables)
 
-Cuando el backend esté en producción, añade el dominio de Vercel a `CORS_ORIGINS` del backend.
+| Variable | Cuándo | Ejemplo |
+|----------|--------|---------|
+| `API_URL` | Al tener URL AWS | `https://api.tudominio.com/api/v1` |
+| `HEALTH_URL` | Opcional | `https://api.tudominio.com/health` |
 
-Para conectar despliegues automáticos al push en GitHub, un admin de la org `Team-Kamui` debe autorizar la app de Vercel en el repositorio.
+### Variables en AWS (backend)
+
+| Variable | Valor |
+|----------|-------|
+| `CORS_ORIGINS` | `https://auditor-medico-kamui.vercel.app,http://localhost:4200` |
+
+El monorepo incluye `vercel.json` en la raíz (build en `Frontend/Frontend/`). Cada push a `main` redeploya el frontend si Git está conectado en Vercel.
 
 ## Datos: regla de oro
 

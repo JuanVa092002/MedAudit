@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Rutas base del proyecto
@@ -57,7 +58,15 @@ class Configuracion(BaseSettings):
         "http://127.0.0.1:4200",
         "http://127.0.0.1:5173",
         "http://127.0.0.1:8080",
+        "https://auditor-medico-kamui.vercel.app",
     ]
+
+    @field_validator("cors_origins", mode="before")
+    @classmethod
+    def parsear_cors_origins(cls, valor: object) -> list[str]:
+        if isinstance(valor, str):
+            return [origen.strip() for origen in valor.split(",") if origen.strip()]
+        return valor  # type: ignore[return-value]
 
 
 settings = Configuracion()

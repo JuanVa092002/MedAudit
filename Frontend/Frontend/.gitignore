@@ -42,3 +42,7 @@ testem.log
 Thumbs.db
 .vercel
 .env*
+!.env.example
+
+# Generado en build (Vercel / npm run build)
+/public/config.json

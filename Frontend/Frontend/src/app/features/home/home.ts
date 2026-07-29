@@ -7,6 +7,7 @@ import { MetricCard } from '@/app/shared/components/metric-card/metric-card';
 import { ValidacionesApi, HealthApi } from '@core/services/validaciones-api';
 import { CargasApi } from '@core/services/cargas-api';
 import { RespuestaCarga } from '@/app/models/api/carga';
+import { environment } from '@/environments/environment';
 
 @Component({
   selector: 'app-home',
@@ -20,6 +21,8 @@ import { RespuestaCarga } from '@/app/models/api/carga';
   styleUrl: './home.scss'
 })
 export class Home implements OnInit {
+
+  readonly apiConfigured = environment.apiConfigured;
 
   private readonly validacionesApi = inject(ValidacionesApi);
   private readonly cargasApi = inject(CargasApi);
