@@ -1,0 +1,388 @@
+<section class="history">
+
+  <!-- Header -->
+
+  <header class="page-heading">
+
+    <div class="page-heading__content">
+
+      <span class="eyebrow">
+        AUDITORÍA
+      </span>
+
+      <h1>
+        Historial de auditorías
+      </h1>
+
+      <p>
+        Consulta y supervisa los procesos de auditoría realizados
+        desde MedAudit.
+      </p>
+
+    </div>
+
+    <a
+      routerLink="/audit/new"
+      class="primary-action"
+    >
+      <span>+</span>
+      Nueva auditoría
+    </a>
+
+  </header>
+
+
+  <!-- Summary -->
+
+  <section class="summary-grid">
+
+    <article class="summary-card">
+
+      <div class="summary-card__icon">
+        ◷
+      </div>
+
+      <div>
+        <span class="summary-card__label">
+          Total de auditorías
+        </span>
+
+        <strong>
+          {{ totalAudits }}
+        </strong>
+      </div>
+
+    </article>
+
+
+    <article class="summary-card summary-card--success">
+
+      <div class="summary-card__icon">
+        ✓
+      </div>
+
+      <div>
+        <span class="summary-card__label">
+          Completadas
+        </span>
+
+        <strong>
+          {{ completedAudits }}
+        </strong>
+      </div>
+
+    </article>
+
+
+    <article class="summary-card summary-card--processing">
+
+      <div class="summary-card__icon">
+        ◌
+      </div>
+
+      <div>
+        <span class="summary-card__label">
+          En proceso
+        </span>
+
+        <strong>
+          {{ processingAudits }}
+        </strong>
+      </div>
+
+    </article>
+
+
+    <article class="summary-card summary-card--danger">
+
+      <div class="summary-card__icon">
+        !
+      </div>
+
+      <div>
+        <span class="summary-card__label">
+          Con error
+        </span>
+
+        <strong>
+          {{ failedAudits }}
+        </strong>
+      </div>
+
+    </article>
+
+  </section>
+
+
+  <!-- History panel -->
+
+  <section class="history-panel">
+
+    <div class="history-panel__top">
+
+      <div>
+
+        <span class="section-eyebrow">
+          REGISTRO
+        </span>
+
+        <h2>
+          Procesos recientes
+        </h2>
+
+      </div>
+
+      <span class="result-count">
+        {{ filteredAudits.length }} resultados
+      </span>
+
+    </div>
+
+
+    <!-- Filters -->
+
+    <div class="filters">
+
+      <div class="search-box">
+
+        <span class="search-box__icon">
+          ⌕
+        </span>
+
+        <input
+          type="search"
+          placeholder="Buscar por ID o tipo de fuente..."
+          [(ngModel)]="searchTerm"
+        />
+
+      </div>
+
+
+      <div class="status-filter">
+
+        <button
+          type="button"
+          [class.active]="selectedStatus === 'all'"
+          (click)="setStatus('all')"
+        >
+          Todas
+        </button>
+
+        <button
+          type="button"
+          [class.active]="selectedStatus === 'completed'"
+          (click)="setStatus('completed')"
+        >
+          Completadas
+        </button>
+
+        <button
+          type="button"
+          [class.active]="selectedStatus === 'processing'"
+          (click)="setStatus('processing')"
+        >
+          En proceso
+        </button>
+
+        <button
+          type="button"
+          [class.active]="selectedStatus === 'failed'"
+          (click)="setStatus('failed')"
+        >
+          Con error
+        </button>
+
+      </div>
+
+    </div>
+
+
+    <!-- Table -->
+
+    @if (filteredAudits.length > 0) {
+
+      <div class="table-wrapper">
+
+        <table>
+
+          <thead>
+
+            <tr>
+              <th>Auditoría</th>
+              <th>Fecha</th>
+              <th>Entrada</th>
+              <th>Registros</th>
+              <th>Hallazgos</th>
+              <th>Estado</th>
+              <th></th>
+            </tr>
+
+          </thead>
+
+
+          <tbody>
+
+            @for (audit of filteredAudits; track audit.id) {
+
+              <tr>
+
+                <td>
+
+                  <div class="audit-id">
+
+                    <span class="audit-id__icon">
+                      ◈
+                    </span>
+
+                    <div>
+                      <strong>
+                        {{ audit.id }}
+                      </strong>
+
+                      <span>
+                        Auditoría clínica
+                      </span>
+                    </div>
+
+                  </div>
+
+                </td>
+
+
+                <td>
+
+                  <div class="date-cell">
+                    <strong>{{ audit.date }}</strong>
+                    <span>{{ audit.time }}</span>
+                  </div>
+
+                </td>
+
+
+                <td>
+
+                  <div class="source-cell">
+
+                    <span
+                      class="source-cell__indicator"
+                      [class.source-cell__indicator--multiple]="audit.inputMode === 'separated'"
+                    ></span>
+
+                    <div>
+                      <strong>
+                        {{ audit.source }}
+                      </strong>
+
+                      <span>
+                        @if (audit.inputMode === 'separated') {
+                          Pacientes · Prefactura · Historia · Atenciones
+                        } @else {
+                          Archivo consolidado
+                        }
+                      </span>
+                    </div>
+
+                  </div>
+
+                </td>
+
+
+                <td>
+                  <span class="numeric-value">
+                    {{ formatNumber(audit.records) }}
+                  </span>
+                </td>
+
+
+                <td>
+
+                  @if (audit.findings > 0) {
+
+                    <span class="findings">
+                      {{ formatNumber(audit.findings) }}
+                    </span>
+
+                  } @else {
+
+                    <span class="findings findings--empty">
+                      —
+                    </span>
+
+                  }
+
+                </td>
+
+
+                <td>
+
+                  <span
+                    class="status"
+                    [class.status--success]="audit.status === 'completed'"
+                    [class.status--processing]="audit.status === 'processing'"
+                    [class.status--danger]="audit.status === 'failed'"
+                  >
+
+                    <i></i>
+
+                    {{ statusLabel(audit.status) }}
+
+                  </span>
+
+                </td>
+
+
+                <td>
+
+                  <button
+                    type="button"
+                    class="view-button"
+                    [disabled]="audit.status !== 'completed'"
+                    (click)="verDetalle(audit.id)"
+                  >
+                    Ver
+                    <span>→</span>
+                  </button>
+
+                </td>
+
+              </tr>
+
+            }
+
+          </tbody>
+
+        </table>
+
+      </div>
+
+    } @else {
+
+      <div class="empty-state">
+
+        <div class="empty-state__icon">
+          ⌕
+        </div>
+
+        <h3>
+          No encontramos auditorías
+        </h3>
+
+        <p>
+          No hay procesos que coincidan con los filtros seleccionados.
+        </p>
+
+        <button
+          type="button"
+          class="clear-button"
+          (click)="clearFilters()"
+        >
+          Limpiar filtros
+        </button>
+
+      </div>
+
+    }
+
+  </section>
+
+</section>

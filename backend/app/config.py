@@ -48,11 +48,14 @@ class Configuracion(BaseSettings):
 
     cors_origins: Annotated[list[str], NoDecode] = [
         "http://localhost:3000",
+        "http://localhost:4200",
         "http://localhost:5173",
         "http://localhost:8080",
         "http://127.0.0.1:3000",
+        "http://127.0.0.1:4200",
         "http://127.0.0.1:5173",
         "http://127.0.0.1:8080",
+        "https://auditor-medico-kamui.vercel.app",
     ]
 
     @field_validator("cors_origins", mode="before")

@@ -101,6 +101,25 @@ uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 
 ---
 
+## Arrancar el frontend (Angular)
+
+Con la API en `:8000`, en otra terminal:
+
+```bash
+cd Frontend/Frontend
+npm install
+npm start
+```
+
+| Recurso | URL |
+|---------|-----|
+| App | http://localhost:4200 |
+| Nueva auditoría | Upload CSV (unificado o 4 archivos IPS) → processing → resultado |
+
+El frontend llama a `http://localhost:8000/api/v1` (CORS ya incluye `:4200`). Solo se aceptan archivos **CSV**.
+
+---
+
 ## Más documentación
 
 - [backend/docs/SETUP_EQUIPO.md](backend/docs/SETUP_EQUIPO.md) — detalle técnico y Git

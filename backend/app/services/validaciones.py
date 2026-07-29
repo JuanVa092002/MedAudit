@@ -320,12 +320,20 @@ def obtener_resumen(db: Session, carga_id: str | None = None) -> ResumenValidaci
     )
     por_eps = {str(k) if k is not None else "SIN_EPS": int(v) for k, v in por_eps_filas}
 
+    valor_inconsistencias = (
+        consulta.filter(Validacion.inconsistencia == "SI")
+        .with_entities(func.coalesce(func.sum(Validacion.valor_total), 0.0))
+        .scalar()
+        or 0.0
+    )
+
     return ResumenValidaciones(
         total_registros=total,
         total_atenciones=int(total_atenciones),
         total_inconsistencias=inconsistencias,
         total_atenciones_con_alerta=int(atenciones_con_alerta),
         pct_validado=round((validados / total * 100) if total else 0.0, 1),
+        valor_inconsistencias=float(valor_inconsistencias),
         carga_activa=activa,
         por_estado=por_estado,
         por_flag=por_flag,

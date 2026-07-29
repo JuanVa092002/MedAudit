@@ -41,6 +41,31 @@ def test_resumen_validaciones(cliente):
     datos = respuesta.json()
     assert datos["total_registros"] > 3000
     assert "total_atenciones" in datos
+    assert "valor_inconsistencias" in datos
+
+
+def test_carga_unificada(cliente):
+    from app.config import CSV_UNIFICADO_OFICIAL
+
+    with CSV_UNIFICADO_OFICIAL.open("rb") as archivo:
+        respuesta = cliente.post(
+            "/api/v1/cargas/unificado",
+            files={"file": ("datos_unificados_validaciones.csv", archivo, "text/csv")},
+        )
+    assert respuesta.status_code == 202
+    carga_id = respuesta.json()["carga_id"]
+
+    import time
+
+    for _ in range(30):
+        estado = cliente.get(f"/api/v1/cargas/{carga_id}").json()
+        if estado["estado"] in {"lista", "error"}:
+            break
+        time.sleep(0.2)
+
+    assert estado["estado"] == "lista"
+    resumen = cliente.get(f"/api/v1/validaciones/resumen?carga_id={carga_id}").json()
+    assert resumen["total_registros"] > 0
 
 
 def test_estado_inferencia(cliente):

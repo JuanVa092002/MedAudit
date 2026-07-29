@@ -91,3 +91,37 @@ def guardar_archivo_subido(directorio_subida: Path, nombre_archivo: str, conteni
     ruta = directorio_subida / nombre_archivo
     ruta.write_bytes(contenido)
     return ruta
+
+
+def procesar_carga_unificada(db: Session, carga_id: str, ruta_csv: Path) -> None:
+    """Importa un CSV unificado como nueva carga activa."""
+    from app.services.seed import cargar_validaciones_desde_csv
+
+    carga = obtener_carga(db, carga_id)
+    if not carga:
+        return
+
+    try:
+        carga.estado = "procesando"
+        carga.progreso = 20
+        carga.mensaje_usuario = "Validando estructura del dataset unificado…"
+        db.commit()
+
+        total = cargar_validaciones_desde_csv(db, ruta_csv, carga_id)
+
+        carga.progreso = 80
+        carga.mensaje_usuario = "Aplicando reglas de auditoría…"
+        db.commit()
+
+        marcar_carga_activa(db, carga_id)
+        carga.estado = "lista"
+        carga.progreso = 100
+        carga.mensaje_usuario = f"Carga completada. {total} registros listos para auditoría."
+        carga.detalle_tecnico = None
+        db.commit()
+    except Exception as exc:
+        carga.estado = "error"
+        carga.progreso = 0
+        carga.mensaje_usuario = "No se pudo procesar el dataset unificado. Revise el archivo e intente de nuevo."
+        carga.detalle_tecnico = str(exc)
+        db.commit()

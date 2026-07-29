@@ -30,6 +30,14 @@ def _ejecutar_etl_en_segundo_plano(carga_id: str, upload_dir: Path) -> None:
         db.close()
 
 
+def _ejecutar_unificado_en_segundo_plano(carga_id: str, ruta_csv: Path) -> None:
+    db = database.SesionLocal()
+    try:
+        servicio_cargas.procesar_carga_unificada(db, carga_id, ruta_csv)
+    finally:
+        db.close()
+
+
 @router.post("", response_model=RespuestaCarga, status_code=202)
 async def crear_carga(
     background_tasks: BackgroundTasks,
@@ -66,6 +74,46 @@ async def crear_carga(
             carga_id=carga.id,
             estado="procesando",
             mensaje_usuario="Uniendo historia clínica y prefactura…",
+            progreso=0,
+            activa=False,
+            created_at=carga.created_at,
+            updated_at=carga.updated_at,
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "error": True,
+                "codigo": "ARCHIVO_INVALIDO",
+                "mensaje": str(exc),
+            },
+        ) from exc
+
+
+@router.post("/unificado", response_model=RespuestaCarga, status_code=202)
+async def crear_carga_unificada(
+    background_tasks: BackgroundTasks,
+    file: UploadFile = File(...),
+    db: Session = Depends(obtener_sesion_bd),
+) -> RespuestaCarga:
+    carga_id = servicio_cargas.generar_id_carga()
+    upload_dir = settings.uploads_dir / carga_id
+
+    try:
+        content = await file.read()
+        if not content:
+            raise ValueError("El archivo CSV está vacío")
+
+        ruta_csv = servicio_cargas.guardar_archivo_subido(
+            upload_dir, "datos_unificados.csv", content
+        )
+        carga = servicio_cargas.crear_carga(db, carga_id)
+        background_tasks.add_task(_ejecutar_unificado_en_segundo_plano, carga_id, ruta_csv)
+
+        return RespuestaCarga(
+            carga_id=carga.id,
+            estado="procesando",
+            mensaje_usuario="Importando dataset unificado…",
             progreso=0,
             activa=False,
             created_at=carga.created_at,

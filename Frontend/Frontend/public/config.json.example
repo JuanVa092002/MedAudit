@@ -1,0 +1,5 @@
+{
+  "apiUrl": "https://TU-API-AWS.amazonaws.com/api/v1",
+  "healthUrl": "https://TU-API-AWS.amazonaws.com/health",
+  "apiConfigured": true
+}
