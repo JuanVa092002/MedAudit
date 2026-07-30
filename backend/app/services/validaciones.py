@@ -97,6 +97,7 @@ def _consulta_base(
     estado_conciliacion: str | None = None,
     id_atencion: str | None = None,
     carga_id: str | None = None,
+    todas_cargas: bool = False,
     no_facturado: bool | None = None,
     cantidad_discordante: bool | None = None,
     sin_soporte_clinico: bool | None = None,
@@ -108,7 +109,7 @@ def _consulta_base(
     consulta = db.query(Validacion)
     if carga_id:
         consulta = consulta.filter(Validacion.carga_id == carga_id)
-    else:
+    elif not todas_cargas:
         activa = obtener_id_carga_activa(db)
         if activa:
             consulta = consulta.filter(Validacion.carga_id == activa)
@@ -207,6 +208,7 @@ def listar_todas_validaciones(
     estado_conciliacion: str | None = None,
     id_atencion: str | None = None,
     carga_id: str | None = None,
+    todas_cargas: bool = False,
     no_facturado: bool | None = None,
     cantidad_discordante: bool | None = None,
     sin_soporte_clinico: bool | None = None,
@@ -222,6 +224,7 @@ def listar_todas_validaciones(
             estado_conciliacion=estado_conciliacion,
             id_atencion=id_atencion,
             carga_id=carga_id,
+            todas_cargas=todas_cargas,
             no_facturado=no_facturado,
             cantidad_discordante=cantidad_discordante,
             sin_soporte_clinico=sin_soporte_clinico,

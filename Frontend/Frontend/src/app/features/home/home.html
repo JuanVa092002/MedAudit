@@ -18,8 +18,10 @@
 
   @if (!apiConfigured) {
     <p class="api-pending-banner">
-      Backend en AWS pendiente de conectar. Cuando esté desplegado, configura
-      <code>API_URL</code> en Vercel y redeploya.
+      Backend no configurado. Define
+      <code>API_URL</code>
+      en <code>.env</code> (local) o en las variables de Vercel (producción)
+      apuntando a tu API (AWS / Render) y vuelve a iniciar o redeployar.
     </p>
   }
 
@@ -75,8 +77,8 @@
         </h2>
 
         <p>
-          Carga un archivo Excel o CSV para iniciar el proceso
-          de validación y análisis.
+          Carga un CSV unificado o los cuatro archivos separados
+          para iniciar el proceso de validación y análisis.
         </p>
 
         <a

@@ -1,55 +1,270 @@
-import { writeFileSync } from 'node:fs';
+/**
+ * Genera environment.*.ts y proxy.conf.json desde API_URL (.env / env vars).
+ *
+ * Prioridad: process.env > .env.local > .env
+ *
+ * Desarrollo local con API remota (AWS/Render/túnel):
+ *   - Si API_URL es https://host/api/v1 (no localhost), ng serve usa proxy
+ *     same-origin (/api/v1 → host) para evitar CORS en el navegador.
+ * Producción (Vercel build):
+ *   - Se embebe la URL absoluta; el backend debe permitir el origen del frontend.
+ */
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = dirname(fileURLToPath(import.meta.url));
+const frontendRoot = join(root, '..');
 const isVercel = process.env.VERCEL === '1';
+const mode = process.argv.includes('--production')
+  ? 'production'
+  : process.argv.includes('--development')
+    ? 'development'
+    : 'all';
 
-function deriveHealthUrl(apiUrl) {
-  if (process.env.HEALTH_URL?.trim()) {
-    return process.env.HEALTH_URL.trim();
+function loadEnvFile(filePath) {
+  if (!existsSync(filePath)) {
+    return {};
+  }
+
+  const env = {};
+  for (const rawLine of readFileSync(filePath, 'utf8').split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith('#')) {
+      continue;
+    }
+    const eq = line.indexOf('=');
+    if (eq <= 0) {
+      continue;
+    }
+    const key = line.slice(0, eq).trim();
+    let value = line.slice(eq + 1).trim();
+    if (
+      (value.startsWith('"') && value.endsWith('"')) ||
+      (value.startsWith("'") && value.endsWith("'"))
+    ) {
+      value = value.slice(1, -1);
+    }
+    env[key] = value;
+  }
+  return env;
+}
+
+function resolveEnv() {
+  const fromDotEnv = {
+    ...loadEnvFile(join(frontendRoot, '.env')),
+    ...loadEnvFile(join(frontendRoot, '.env.local')),
+  };
+
+  const merged = { ...fromDotEnv };
+  for (const key of ['API_URL', 'HEALTH_URL', 'API_PROXY_TARGET']) {
+    if (process.env[key]?.trim()) {
+      merged[key] = process.env[key].trim();
+    }
+  }
+  return merged;
+}
+
+function normalizeApiUrl(raw) {
+  const value = (raw || '').trim().replace(/\/+$/, '');
+  if (!value) {
+    return 'http://localhost:8000/api/v1';
+  }
+  if (value.startsWith('/')) {
+    return value.endsWith('/api/v1') ? value : `${value.replace(/\/+$/, '')}/api/v1`.replace(/\/api\/v1\/api\/v1$/, '/api/v1');
+  }
+  if (!value.includes('/api/')) {
+    return `${value}/api/v1`;
+  }
+  return value;
+}
+
+function deriveHealthUrl(apiUrl, explicitHealthUrl) {
+  if (explicitHealthUrl?.trim()) {
+    return explicitHealthUrl.trim().replace(/\/+$/, '');
+  }
+
+  if (apiUrl.startsWith('/')) {
+    return '/health';
+  }
+
+  try {
+    const url = new URL(apiUrl);
+    const path = url.pathname.replace(/\/+$/, '');
+    if (path.endsWith('/api/v1')) {
+      url.pathname = `${path.slice(0, -'/api/v1'.length)}/health` || '/health';
+      return url.toString().replace(/\/$/, '');
+    }
+  } catch {
+    // fallback
   }
 
   if (apiUrl.endsWith('/api/v1/')) {
     return `${apiUrl.slice(0, -'/api/v1/'.length)}health`;
   }
-
   if (apiUrl.endsWith('/api/v1')) {
     return `${apiUrl.slice(0, -'/api/v1'.length)}/health`;
   }
-
   return 'http://localhost:8000/health';
 }
 
-const apiUrl = process.env.API_URL?.trim() || 'http://localhost:8000/api/v1';
-const healthUrl = deriveHealthUrl(apiUrl);
-const apiConfigured = Boolean(process.env.API_URL?.trim()) && !apiUrl.includes('localhost');
-
-if (isVercel && !process.env.API_URL?.trim()) {
-  console.warn(
-    '[set-env] API_URL no definida en Vercel. Configúrala cuando el backend esté en AWS y redeploya.'
-  );
+function isLocalHost(apiUrl) {
+  try {
+    if (apiUrl.startsWith('/')) {
+      return true;
+    }
+    const { hostname } = new URL(apiUrl);
+    return hostname === 'localhost' || hostname === '127.0.0.1';
+  } catch {
+    return false;
+  }
 }
 
-const environmentTs = `export const environment = {
-  production: true,
+function proxyTargetFromApiUrl(apiUrl, explicitTarget) {
+  if (explicitTarget?.trim()) {
+    return explicitTarget.trim().replace(/\/+$/, '');
+  }
+  if (apiUrl.startsWith('/')) {
+    return null;
+  }
+  try {
+    const url = new URL(apiUrl);
+    return `${url.protocol}//${url.host}`;
+  } catch {
+    return null;
+  }
+}
+
+function writeEnvironment(fileName, { production, apiUrl, healthUrl, apiConfigured }) {
+  const content = `export const environment = {
+  production: ${production},
   apiUrl: '${apiUrl.replace(/'/g, "\\'")}',
   healthUrl: '${healthUrl.replace(/'/g, "\\'")}',
   apiConfigured: ${apiConfigured},
 };
 `;
+  writeFileSync(join(frontendRoot, 'src', 'environments', fileName), content, 'utf8');
+}
 
-const configJson = JSON.stringify(
-  {
-    apiUrl,
-    healthUrl,
+function writeProxyConfig(target) {
+  const proxyPath = join(frontendRoot, 'proxy.conf.json');
+  if (!target) {
+    writeFileSync(
+      proxyPath,
+      JSON.stringify(
+        {
+          '/api': {
+            target: 'http://localhost:8000',
+            secure: false,
+            changeOrigin: true,
+            logLevel: 'info',
+          },
+          '/health': {
+            target: 'http://localhost:8000',
+            secure: false,
+            changeOrigin: true,
+            logLevel: 'info',
+          },
+        },
+        null,
+        2
+      ),
+      'utf8'
+    );
+    return;
+  }
+
+  writeFileSync(
+    proxyPath,
+    JSON.stringify(
+      {
+        '/api': {
+          target,
+          secure: true,
+          changeOrigin: true,
+          logLevel: 'info',
+        },
+        '/health': {
+          target,
+          secure: true,
+          changeOrigin: true,
+          logLevel: 'info',
+        },
+      },
+      null,
+      2
+    ),
+    'utf8'
+  );
+}
+
+const env = resolveEnv();
+const rawApiUrl = normalizeApiUrl(env.API_URL || process.env.API_URL);
+const hasExplicitApiUrl = Boolean((env.API_URL || process.env.API_URL || '').trim());
+const proxyTarget = proxyTargetFromApiUrl(rawApiUrl, env.API_PROXY_TARGET);
+const useDevProxy =
+  mode !== 'production' &&
+  Boolean(proxyTarget) &&
+  !isLocalHost(rawApiUrl);
+
+const browserApiUrl = useDevProxy ? '/api/v1' : rawApiUrl;
+const browserHealthUrl = useDevProxy
+  ? '/health'
+  : deriveHealthUrl(rawApiUrl, env.HEALTH_URL || process.env.HEALTH_URL);
+
+const apiConfigured = hasExplicitApiUrl || !isVercel;
+
+if (isVercel && !hasExplicitApiUrl) {
+  console.warn(
+    '[set-env] API_URL no definida. Configúrala en Vercel apuntando a tu API y redeploya.'
+  );
+}
+
+const shared = {
+  apiUrl: browserApiUrl,
+  healthUrl: browserHealthUrl,
+  apiConfigured,
+};
+
+if (mode === 'all' || mode === 'development') {
+  writeEnvironment('environment.ts', { production: false, ...shared });
+  writeEnvironment('environment.development.ts', { production: false, ...shared });
+  writeProxyConfig(useDevProxy ? proxyTarget : isLocalHost(rawApiUrl) ? 'http://localhost:8000' : proxyTarget);
+}
+
+if (mode === 'all' || mode === 'production') {
+  // Producción siempre con URL absoluta (o la que venga en API_URL).
+  const prodApiUrl = rawApiUrl.startsWith('/') ? 'http://localhost:8000/api/v1' : rawApiUrl;
+  const prodHealthUrl = deriveHealthUrl(prodApiUrl, env.HEALTH_URL || process.env.HEALTH_URL);
+  writeEnvironment('environment.production.ts', {
+    production: true,
+    apiUrl: prodApiUrl,
+    healthUrl: prodHealthUrl,
     apiConfigured,
-    builtAt: new Date().toISOString(),
-  },
-  null,
-  2
+  });
+}
+
+writeFileSync(
+  join(frontendRoot, 'public', 'config.json'),
+  JSON.stringify(
+    {
+      apiUrl: browserApiUrl,
+      healthUrl: browserHealthUrl,
+      upstreamApiUrl: rawApiUrl,
+      proxyTarget: useDevProxy ? proxyTarget : null,
+      apiConfigured,
+      builtAt: new Date().toISOString(),
+    },
+    null,
+    2
+  ),
+  'utf8'
 );
 
-writeFileSync(join(root, '../src/environments/environment.production.ts'), environmentTs, 'utf8');
-writeFileSync(join(root, '../public/config.json'), configJson, 'utf8');
-console.log(`[set-env] apiUrl=${apiUrl} apiConfigured=${apiConfigured}`);
+console.log(`[set-env] upstreamApiUrl=${rawApiUrl}`);
+console.log(`[set-env] browser apiUrl=${browserApiUrl}`);
+console.log(`[set-env] browser healthUrl=${browserHealthUrl}`);
+if (useDevProxy) {
+  console.log(`[set-env] dev proxy → ${proxyTarget} (evita CORS en ng serve)`);
+}
+console.log(`[set-env] apiConfigured=${apiConfigured}`);

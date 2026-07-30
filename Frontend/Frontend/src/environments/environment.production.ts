@@ -1,6 +1,6 @@
 export const environment = {
   production: true,
-  apiUrl: 'http://localhost:8000/api/v1',
-  healthUrl: 'http://localhost:8000/health',
-  apiConfigured: false,
+  apiUrl: 'https://medic-auditor-api.n3vers4ydie.qzz.io/api/v1',
+  healthUrl: 'https://medic-auditor-api.n3vers4ydie.qzz.io/health',
+  apiConfigured: true,
 };

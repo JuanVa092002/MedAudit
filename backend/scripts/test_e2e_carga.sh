@@ -12,9 +12,9 @@ set -euo pipefail
 
 DIR_SCRIPT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 RAIZ_BACKEND="$(cd "$DIR_SCRIPT/.." && pwd)"
+RAIZ_PROYECTO="$(cd "$RAIZ_BACKEND/.." && pwd)"
 PUERTO="${PUERTO:-8137}"
-BASE="http://127.0.0.1:$PUERTO/api/v1"
-TMP="$(mktemp -d)"
+BASE="https://backend.n3vers4ydie.qzz.io/api/v1"
 PID=""
 
 SALIDA_E2E="${E2E_SALIDA:-$RAIZ_BACKEND/storage/e2e_output}"
@@ -22,17 +22,57 @@ mkdir -p "$SALIDA_E2E"
 TIMESTAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 CSV_FINAL="$SALIDA_E2E/resultado_con_ia_${TIMESTAMP}.csv"
 CSV_LATEST="$SALIDA_E2E/resultado_con_ia_latest.csv"
+# Dataset de prueba: others/ está en la raíz del repo, no dentro de backend/
+DATA_DIR="${E2E_DATA_DIR:-$RAIZ_PROYECTO/others/data/prueba_pequena/separados}"
 
-trap 'if [ -n "$PID" ] && kill -0 "$PID" 2>/dev/null; then kill "$PID" 2>/dev/null || true; fi; rm -rf "$TMP"' EXIT
+# En Windows + Git Bash, /tmp y rutas /d/... no sirven para SQLite de Python.
+# Convertimos a ruta Windows con cygpath y resolvemos con pathlib.
+E2E_RUN_DIR="$RAIZ_BACKEND/storage/e2e_run_${TIMESTAMP}"
+mkdir -p "$E2E_RUN_DIR/storage/uploads"
+
+if command -v cygpath >/dev/null 2>&1; then
+  E2E_RUN_DIR_NATIVE="$(cygpath -w "$E2E_RUN_DIR")"
+else
+  E2E_RUN_DIR_NATIVE="$E2E_RUN_DIR"
+fi
+
+mapfile -t E2E_PATHS < <(
+  uv run --project "$RAIZ_BACKEND" python - "$E2E_RUN_DIR_NATIVE" <<'PY'
+from pathlib import Path
+import sys
+root = Path(sys.argv[1]).resolve()
+root.mkdir(parents=True, exist_ok=True)
+(root / "storage" / "uploads").mkdir(parents=True, exist_ok=True)
+db = root / "e2e_auditoria.db"
+storage = root / "storage"
+uploads = storage / "uploads"
+seed = root / "no_existe_seed.csv"
+print(f"sqlite:///{db.as_posix()}")
+print(storage.as_posix())
+print(uploads.as_posix())
+print(seed.as_posix())
+print((root / "server.log").as_posix())
+PY
+)
+DATABASE_URL="${E2E_PATHS[0]//$'\r'/}"
+STORAGE_DIR="${E2E_PATHS[1]//$'\r'/}"
+UPLOADS_DIR="${E2E_PATHS[2]//$'\r'/}"
+SEED_CSV_PATH="${E2E_PATHS[3]//$'\r'/}"
+SERVER_LOG="${E2E_PATHS[4]//$'\r'/}"
+
+# SERVER_LOG se escribe desde bash; usar ruta Git Bash para redirección
+SERVER_LOG_BASH="$E2E_RUN_DIR/server.log"
+
+trap 'if [ -n "$PID" ] && kill -0 "$PID" 2>/dev/null; then kill "$PID" 2>/dev/null || true; fi' EXIT
 
 require() { command -v "$1" >/dev/null 2>&1 || { echo "Falta $1"; exit 1; }; }
 require curl
 require uv
 
-echo "== 1) Generar 4 CSV crudos (sin etiquetas) desde el CSV unificado"
-uv run --project "$RAIZ_BACKEND" python "$DIR_SCRIPT/generar_csvs_carga.py" --salida "$TMP"
+echo "== 1) Verificar 4 CSV crudos en $DATA_DIR"
 for f in pacientes atenciones historia_clinica prefactura; do
-  [ -s "$TMP/$f.csv" ] || { echo "Falta archivo $TMP/$f.csv"; exit 1; }
+  [ -s "$DATA_DIR/$f.csv" ] || { echo "Falta archivo $DATA_DIR/$f.csv"; exit 1; }
+  echo "  OK $f.csv"
 done
 
 echo "== 2) Arrancar API (BD temporal, sin seed)"
@@ -41,12 +81,12 @@ if curl -sf "$BASE/health" >/dev/null 2>&1; then
 else
   (
     cd "$RAIZ_BACKEND"
-    DATABASE_URL="sqlite:///$TMP/e2e_auditoria.db" \
-    STORAGE_DIR="$TMP/storage" \
-    UPLOADS_DIR="$TMP/storage/uploads" \
-    SEED_CSV_PATH="$TMP/no_existe_seed.csv" \
+    DATABASE_URL="$DATABASE_URL" \
+    STORAGE_DIR="$STORAGE_DIR" \
+    UPLOADS_DIR="$UPLOADS_DIR" \
+    SEED_CSV_PATH="$SEED_CSV_PATH" \
     uv run uvicorn app.main:app --host 127.0.0.1 --port "$PUERTO"
-  ) >"$TMP/server.log" 2>&1 &
+  ) >"$SERVER_LOG_BASH" 2>&1 &
   PID=$!
   for _ in $(seq 1 90); do
     curl -sf "$BASE/health" >/dev/null 2>&1 && break
@@ -54,17 +94,17 @@ else
   done
   if ! curl -sf "$BASE/health" >/dev/null 2>&1; then
     echo "La API no arrancó en $PUERTO:"
-    tail -40 "$TMP/server.log"
+    tail -40 "$SERVER_LOG_BASH"
     exit 1
   fi
 fi
 
 echo "== 3) Subir los 4 CSV por POST /api/v1/cargas"
 RESP="$(curl -sf \
-  -F "pacientes=@$TMP/pacientes.csv" \
-  -F "atenciones=@$TMP/atenciones.csv" \
-  -F "historia_clinica=@$TMP/historia_clinica.csv" \
-  -F "prefactura=@$TMP/prefactura.csv" \
+  -F "pacientes=@$DATA_DIR/pacientes.csv" \
+  -F "atenciones=@$DATA_DIR/atenciones.csv" \
+  -F "historia_clinica=@$DATA_DIR/historia_clinica.csv" \
+  -F "prefactura=@$DATA_DIR/prefactura.csv" \
   "$BASE/cargas")"
 CARGA_ID="$(printf '%s' "$RESP" | uv run --project "$RAIZ_BACKEND" python -c 'import json,sys; print(json.load(sys.stdin)["carga_id"])')"
 echo "carga_id=$CARGA_ID"
@@ -226,7 +266,6 @@ if severidad_mal:
     sys.exit(1)
 if severidad_mal_none:
     print("ERROR: filas sin inconsistencia pero severidad no vacia:", len(severidad_mal_none))
-    sys.exit(1)
     sys.exit(1)
 
 if d_no_rel == 0:
