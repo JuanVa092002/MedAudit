@@ -3,9 +3,11 @@
   "version": "0.0.0",
   "scripts": {
     "ng": "ng",
-    "start": "ng serve",
-    "prebuild": "node scripts/set-env.mjs",
+    "prestart": "node scripts/set-env.mjs --development",
+    "start": "ng serve --proxy-config proxy.conf.json",
+    "prebuild": "node scripts/set-env.mjs --production",
     "build": "ng build",
+    "set-env": "node scripts/set-env.mjs",
     "watch": "ng build --watch --configuration development",
     "test": "ng test"
   },

@@ -271,6 +271,192 @@
   </section>
 
 
+  <section class="records-section">
+
+    <div class="section-heading section-heading--row">
+
+      <div>
+        <span class="eyebrow">
+          DETALLE
+        </span>
+
+        <h2>
+          Validaciones de la carga
+        </h2>
+
+        <p>
+          Registros de validación asociados a esta auditoría,
+          con filtros, exportación y auditoría IA por fila.
+        </p>
+      </div>
+
+      <div class="records-actions">
+        <button
+          type="button"
+          class="button button--secondary"
+          [disabled]="exportando"
+          (click)="exportar('csv')"
+        >
+          Exportar CSV
+        </button>
+        <button
+          type="button"
+          class="button button--secondary"
+          [disabled]="exportando"
+          (click)="exportar('json')"
+        >
+          Exportar JSON
+        </button>
+      </div>
+
+    </div>
+
+    <div class="filters-bar">
+      <label>
+        <input
+          type="checkbox"
+          [(ngModel)]="soloInconsistencias"
+          (change)="aplicarFiltros()"
+        />
+        Solo inconsistencias
+      </label>
+
+      <select [(ngModel)]="filtroAlerta" (change)="aplicarFiltros()">
+        <option value="">Todas las alertas</option>
+        <option value="NO_FACTURADO">NO_FACTURADO</option>
+        <option value="SIN_SOPORTE_CLINICO">SIN_SOPORTE_CLINICO</option>
+        <option value="CANTIDAD_DISCORDANTE">CANTIDAD_DISCORDANTE</option>
+        <option value="CONSISTENTE">CONSISTENTE</option>
+        <option value="INCONSISTENTE">INCONSISTENTE</option>
+      </select>
+
+      <select [(ngModel)]="filtroSeveridad" (change)="aplicarFiltros()">
+        <option value="">Todas las severidades</option>
+        <option value="ALTA">ALTA</option>
+        <option value="MEDIA">MEDIA</option>
+        <option value="NINGUNA">NINGUNA</option>
+      </select>
+    </div>
+
+    @if (errorValidaciones) {
+      <p class="inline-error">{{ errorValidaciones }}</p>
+    }
+
+    @if (loadingValidaciones) {
+      <p class="inline-status">Cargando validaciones…</p>
+    } @else if (validaciones.length === 0) {
+      <p class="inline-status">No hay registros con los filtros actuales.</p>
+    } @else {
+      <div class="records-table-wrap">
+        <table class="records-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Atención</th>
+              <th>Alerta</th>
+              <th>Severidad</th>
+              <th>CUPS</th>
+              <th>Estado</th>
+              <th>Valor</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of validaciones; track item.id) {
+              <tr>
+                <td>{{ item.id }}</td>
+                <td>{{ item.id_atencion }}</td>
+                <td>{{ item.alerta_principal ?? '—' }}</td>
+                <td>
+                  <span
+                    class="severity-pill"
+                    [class.severity-pill--alta]="item.severidad === 'ALTA'"
+                    [class.severity-pill--media]="item.severidad === 'MEDIA'"
+                  >
+                    {{ item.severidad ?? '—' }}
+                  </span>
+                </td>
+                <td>{{ item.codigo_cups_unificado || item.codigo_cups || '—' }}</td>
+                <td>{{ item.estado_conciliacion }}</td>
+                <td>{{ formatMoney(item.valor_total) }}</td>
+                <td class="row-actions">
+                  <button
+                    type="button"
+                    class="button button--ghost"
+                    [disabled]="auditoriaActivaId === item.id"
+                    (click)="auditar(item)"
+                  >
+                    @if (auditoriaActivaId === item.id) {
+                      Auditando…
+                    } @else {
+                      Auditar IA
+                    }
+                  </button>
+                  <button
+                    type="button"
+                    class="button button--ghost"
+                    (click)="revalidar(item)"
+                  >
+                    Revalidar
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <div class="pager">
+        <span>
+          {{ formatNumber(totalValidaciones) }} registros · página {{ page }} de {{ totalPages }}
+        </span>
+        <div class="pager__controls">
+          <button
+            type="button"
+            class="button button--secondary"
+            [disabled]="page <= 1"
+            (click)="paginaAnterior()"
+          >
+            Anterior
+          </button>
+          <button
+            type="button"
+            class="button button--secondary"
+            [disabled]="page >= totalPages"
+            (click)="paginaSiguiente()"
+          >
+            Siguiente
+          </button>
+        </div>
+      </div>
+    }
+
+    @if (errorAuditoria) {
+      <p class="inline-error">{{ errorAuditoria }}</p>
+    }
+
+    @if (ultimaInferencia) {
+      <article class="inference-card">
+        <span class="eyebrow">ÚLTIMA INFERENCIA</span>
+        <h3>{{ ultimaInferencia.resultado }}</h3>
+        <p>{{ ultimaInferencia.resumen }}</p>
+        @if (ultimaInferencia.alertas.length > 0) {
+          <ul>
+            @for (alerta of ultimaInferencia.alertas; track alerta.titulo) {
+              <li>
+                <strong>{{ alerta.titulo }}</strong>
+                — {{ alerta.mensaje }}
+                ({{ alerta.severidad }}, {{ alerta.modelo_usado }})
+              </li>
+            }
+          </ul>
+        }
+      </article>
+    }
+
+  </section>
+
+
   <section class="result-actions">
 
     <div>
