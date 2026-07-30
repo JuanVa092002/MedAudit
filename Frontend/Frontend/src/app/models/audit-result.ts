@@ -9,6 +9,8 @@ export interface AuditResultSummary {
   cantidadDiscordante: number | null;
   noFacturado: number | null;
   sinSoporteClinico: number | null;
+  codigoNoCoincide: number | null;
+  diagnosticoNoRelacionado: number | null;
 
   validatedRecords: number | null;
 

@@ -4,9 +4,14 @@ import { Router } from '@angular/router';
 
 import { AuditResultSummary } from '@/app/models/audit-result';
 import { RegistroValidacion } from '@/app/models/api/validacion';
-import { RespuestaInferencia } from '@/app/models/api/inferencia';
 import { AuditState } from '@core/services/audit-state';
 import { ValidacionesApi } from '@core/services/validaciones-api';
+
+interface AlertaDetalle {
+  etiqueta: string;
+  justificacion: string;
+  accion: string;
+}
 
 @Component({
   selector: 'app-result',
@@ -29,17 +34,25 @@ export class Result implements OnInit {
   pageSize = 20;
   totalPages = 1;
 
-  filtroAlerta = '';
+  readonly alertasDisponibles = [
+    'NO_FACTURADO',
+    'SIN_SOPORTE_CLINICO',
+    'CANTIDAD_DISCORDANTE',
+    'CODIGO_NO_COINCIDE',
+    'DIAGNOSTICO_NO_RELACIONADO',
+    'CONSISTENTE',
+    'INCONSISTENTE',
+  ];
+  alertasSeleccionadas: string[] = [];
   filtroSeveridad = '';
-  soloInconsistencias = true;
 
   loadingValidaciones = false;
   exportando = false;
   errorValidaciones: string | null = null;
 
-  auditoriaActivaId: number | null = null;
-  ultimaInferencia: RespuestaInferencia | null = null;
-  errorAuditoria: string | null = null;
+  modalAbierto = false;
+  modalItem: RegistroValidacion | null = null;
+  modalDetalle: AlertaDetalle[] = [];
 
   ngOnInit(): void {
     this.result = this.auditState.getResult();
@@ -50,6 +63,21 @@ export class Result implements OnInit {
     }
 
     this.cargarValidaciones();
+  }
+
+  toggleAlerta(etiqueta: string): void {
+    const idx = this.alertasSeleccionadas.indexOf(etiqueta);
+    if (idx >= 0) {
+      this.alertasSeleccionadas = this.alertasSeleccionadas.filter((a) => a !== etiqueta);
+    } else {
+      this.alertasSeleccionadas = [...this.alertasSeleccionadas, etiqueta];
+    }
+    this.aplicarFiltros();
+  }
+
+  limpiarAlertas(): void {
+    this.alertasSeleccionadas = [];
+    this.aplicarFiltros();
   }
 
   cargarValidaciones(): void {
@@ -65,8 +93,7 @@ export class Result implements OnInit {
         carga_id: this.result.auditId,
         page: this.page,
         page_size: this.pageSize,
-        inconsistencia: this.soloInconsistencias ? 'SI' : undefined,
-        alerta: this.filtroAlerta || undefined,
+        alerta: this.alertasSeleccionadas.join(',') || undefined,
         severidad: this.filtroSeveridad || undefined,
       })
       .subscribe({
@@ -82,6 +109,11 @@ export class Result implements OnInit {
           this.loadingValidaciones = false;
         },
       });
+  }
+
+  onFiltroSeveridadChange(valor: string): void {
+    this.filtroSeveridad = valor;
+    this.aplicarFiltros();
   }
 
   aplicarFiltros(): void {
@@ -117,8 +149,7 @@ export class Result implements OnInit {
         : this.validacionesApi.exportar({
             carga_id: this.result.auditId,
             format,
-            inconsistencia: this.soloInconsistencias ? 'SI' : undefined,
-            alerta: this.filtroAlerta || undefined,
+            alerta: this.alertasSeleccionadas.join(',') || undefined,
             severidad: this.filtroSeveridad || undefined,
           });
 
@@ -141,31 +172,47 @@ export class Result implements OnInit {
     });
   }
 
-  auditar(validacion: RegistroValidacion): void {
-    this.auditoriaActivaId = validacion.id;
-    this.errorAuditoria = null;
-    this.ultimaInferencia = null;
-
-    this.validacionesApi.auditar(validacion.id).subscribe({
-      next: (inferencia) => {
-        this.ultimaInferencia = inferencia;
-        this.auditoriaActivaId = null;
-      },
-      error: () => {
-        this.errorAuditoria = `No se pudo auditar el registro #${validacion.id}.`;
-        this.auditoriaActivaId = null;
-      },
-    });
+  textoAlerta(item: RegistroValidacion): string {
+    return item.alertas || item.alerta_principal || '—';
   }
 
-  revalidar(validacion: RegistroValidacion): void {
-    this.validacionesApi.revalidar(validacion.id).subscribe({
-      next: (actualizada) => {
-        this.validaciones = this.validaciones.map((item) =>
-          item.id === actualizada.id ? actualizada : item
-        );
-      },
-    });
+  private dividirPipe(valor: string | null | undefined): string[] {
+    if (!valor) {
+      return [];
+    }
+    return valor
+      .split('|')
+      .map((p) => p.trim())
+      .filter(Boolean);
+  }
+
+  abrirDetalle(item: RegistroValidacion): void {
+    this.modalItem = item;
+    const etiquetas = this.dividirPipe(item.alertas || item.alerta_principal);
+    const justificaciones = this.dividirPipe(item.justificacion);
+    const acciones = this.dividirPipe(item.accion_recomendada);
+
+    if (etiquetas.length === 0) {
+      this.modalDetalle = [{
+        etiqueta: item.alertas || 'CONSISTENTE',
+        justificacion: item.justificacion || '',
+        accion: item.accion_recomendada || '',
+      }];
+    } else {
+      this.modalDetalle = etiquetas.map((etiqueta, i) => ({
+        etiqueta,
+        justificacion: justificaciones[i] ?? justificaciones[0] ?? '',
+        accion: acciones[i] ?? acciones[0] ?? '',
+      }));
+    }
+
+    this.modalAbierto = true;
+  }
+
+  cerrarDetalle(): void {
+    this.modalAbierto = false;
+    this.modalItem = null;
+    this.modalDetalle = [];
   }
 
   formatNumber(value: number | null | undefined): string {
