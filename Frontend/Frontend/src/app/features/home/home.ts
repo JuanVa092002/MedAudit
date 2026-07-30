@@ -1,6 +1,6 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { forkJoin } from 'rxjs';
+import { catchError, of } from 'rxjs';
 
 import { PageHeader } from '@/app/shared/components/page-header/page-header';
 import { MetricCard } from '@/app/shared/components/metric-card/metric-card';
@@ -41,30 +41,46 @@ export class Home implements OnInit {
   dataStatus: 'ok' | 'error' | 'pending' = 'pending';
 
   ngOnInit(): void {
-    forkJoin({
-      resumen: this.validacionesApi.resumen(),
-      cargas: this.cargasApi.listar(),
-      salud: this.healthApi.salud(),
-      inferencia: this.healthApi.inferenciaStatus(),
-    }).subscribe({
-      next: ({ resumen, cargas, salud, inferencia }) => {
-        const completadas = cargas.items.filter((c) => c.estado === 'lista').length;
-        this.metrics = {
-          audits: completadas,
-          inconsistencies: resumen.total_inconsistencias,
-          consistent: resumen.total_registros - resumen.total_inconsistencias,
-          potentialLeakage: Math.round(resumen.valor_inconsistencias),
-        };
-        this.recentCargas = cargas.items.slice(0, 5);
-        this.apiStatus = salud.status === 'ok' ? 'ok' : 'error';
-        this.mlStatus = inferencia.dl.disponible ? 'ok' : 'error';
-        this.dataStatus = resumen.total_registros > 0 ? 'ok' : 'error';
-      },
-      error: () => {
-        this.apiStatus = 'error';
-        this.mlStatus = 'error';
+    this.healthApi.salud().pipe(catchError(() => of(null))).subscribe((salud) => {
+      this.apiStatus = salud?.status === 'ok' ? 'ok' : 'error';
+    });
+
+    this.healthApi.inferenciaStatus().pipe(catchError(() => of(null))).subscribe((inferencia) => {
+      const dlOk = Boolean(inferencia?.dl?.disponible);
+      const mlOk = Boolean(inferencia?.ml?.disponible);
+      this.mlStatus = dlOk || mlOk ? 'ok' : 'error';
+    });
+
+    this.validacionesApi.resumen().pipe(catchError(() => of(null))).subscribe((resumen) => {
+      if (!resumen) {
         this.dataStatus = 'error';
-      },
+        return;
+      }
+      this.metrics = {
+        ...this.metrics,
+        inconsistencies: resumen.total_inconsistencias ?? null,
+        consistent:
+          resumen.total_registros != null && resumen.total_inconsistencias != null
+            ? resumen.total_registros - resumen.total_inconsistencias
+            : null,
+        potentialLeakage:
+          resumen.valor_inconsistencias != null
+            ? Math.round(resumen.valor_inconsistencias)
+            : null,
+      };
+      this.dataStatus = (resumen.total_registros ?? 0) > 0 ? 'ok' : 'error';
+    });
+
+    this.cargasApi.listar().pipe(catchError(() => of(null))).subscribe((cargas) => {
+      if (!cargas) {
+        return;
+      }
+      const completadas = cargas.items.filter((c) => c.estado === 'lista').length;
+      this.metrics = {
+        ...this.metrics,
+        audits: completadas,
+      };
+      this.recentCargas = cargas.items.slice(0, 5);
     });
   }
 
