@@ -2,6 +2,8 @@ export interface RespuestaBanderas {
   cantidad_discordante: boolean;
   no_facturado: boolean;
   sin_soporte_clinico: boolean;
+  diagnostico_no_relacionado?: boolean;
+  codigo_no_coincide?: boolean;
 }
 
 export interface RegistroValidacion {
@@ -12,9 +14,13 @@ export interface RegistroValidacion {
   CANTIDAD_DISCORDANTE: number;
   NO_FACTURADO: number;
   SIN_SOPORTE_CLINICO: number;
+  DIAGNOSTICO_NO_RELACIONADO?: number;
+  CODIGO_NO_COINCIDE?: number;
   VALIDADO: number;
 
   flags: RespuestaBanderas;
+  justificacion?: string | null;
+  accion_recomendada?: string | null;
 
   id_detalle: string | null;
   id_atencion: string;
@@ -59,6 +65,7 @@ export interface RegistroValidacion {
   ciudad_paciente: string | null;
 
   alerta_principal: string | null;
+  alertas?: string | null;
   severidad: string | null;
 }
 
