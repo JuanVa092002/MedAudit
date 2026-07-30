@@ -64,6 +64,15 @@ export class ValidacionesApi {
     });
   }
 
+  /** Descarga CSV completo con enriquecimiento IA (incluir_ia=true). */
+  exportarCompleto(cargaId?: string): Observable<Blob> {
+    const params = cargaId ? new HttpParams().set('carga_id', cargaId) : undefined;
+    return this.http.get(`${this.baseUrl}/export/completo`, {
+      params,
+      responseType: 'blob',
+    });
+  }
+
   obtener(id: number | string): Observable<RegistroValidacion> {
     return this.http.get<RegistroValidacion>(`${this.baseUrl}/${id}`);
   }

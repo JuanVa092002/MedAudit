@@ -111,28 +111,34 @@ export class Result implements OnInit {
     }
 
     this.exportando = true;
-    this.validacionesApi
-      .exportar({
-        carga_id: this.result.auditId,
-        format,
-        inconsistencia: this.soloInconsistencias ? 'SI' : undefined,
-        alerta: this.filtroAlerta || undefined,
-        severidad: this.filtroSeveridad || undefined,
-      })
-      .subscribe({
-        next: (blob) => {
-          const url = URL.createObjectURL(blob);
-          const anchor = document.createElement('a');
-          anchor.href = url;
-          anchor.download = `validaciones_${this.result?.auditId}.${format}`;
-          anchor.click();
-          URL.revokeObjectURL(url);
-          this.exportando = false;
-        },
-        error: () => {
-          this.exportando = false;
-        },
-      });
+    const descarga$ =
+      format === 'csv'
+        ? this.validacionesApi.exportarCompleto(this.result.auditId)
+        : this.validacionesApi.exportar({
+            carga_id: this.result.auditId,
+            format,
+            inconsistencia: this.soloInconsistencias ? 'SI' : undefined,
+            alerta: this.filtroAlerta || undefined,
+            severidad: this.filtroSeveridad || undefined,
+          });
+
+    descarga$.subscribe({
+      next: (blob) => {
+        const url = URL.createObjectURL(blob);
+        const anchor = document.createElement('a');
+        anchor.href = url;
+        anchor.download =
+          format === 'csv'
+            ? `validaciones_completas_ia_${this.result?.auditId}.csv`
+            : `validaciones_${this.result?.auditId}.${format}`;
+        anchor.click();
+        URL.revokeObjectURL(url);
+        this.exportando = false;
+      },
+      error: () => {
+        this.exportando = false;
+      },
+    });
   }
 
   auditar(validacion: RegistroValidacion): void {

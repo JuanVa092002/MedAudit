@@ -199,6 +199,39 @@ def resumen_validaciones(
     return obtener_resumen(db, carga_id=carga_id)
 
 
+def _construir_csv_validaciones(records: list[dict], *, incluir_ia: bool) -> StreamingResponse:
+    """Serializa registros a CSV descargable con columnas ordenadas."""
+    for rec in records:
+        rec.pop("flags", None)
+
+    if incluir_ia:
+        servicio_modelos.enriquecer_registros_con_ia(records)
+
+    _sintetizar_alertas_y_severidad(records)
+
+    fieldnames = [c for c in ORDEN_COLUMNAS_EXPORT if incluir_ia or c not in CLAVES_IA_EXPORT]
+    _aplicar_orden(records, fieldnames)
+
+    filename = "validaciones_completas_ia.csv" if incluir_ia else "validaciones.csv"
+    if not records:
+        return StreamingResponse(
+            iter([""]),
+            media_type="text/csv; charset=utf-8",
+            headers={"Content-Disposition": f"attachment; filename={filename}"},
+        )
+
+    output = io.StringIO()
+    writer = csv.DictWriter(output, fieldnames=fieldnames, extrasaction="ignore")
+    writer.writeheader()
+    writer.writerows(records)
+    output.seek(0)
+    return StreamingResponse(
+        iter([output.getvalue()]),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f"attachment; filename={filename}"},
+    )
+
+
 @router.get("/schema")
 def esquema_validaciones() -> dict:
     """Catálogo de campos para Frontend / ML / BI."""
@@ -247,43 +280,42 @@ def exportar_validaciones(
     )
     records = [r.model_dump() for r in convertir_a_lista(rows)]
 
-    for rec in records:
-        rec.pop("flags", None)
-
-    if incluir_ia:
-        servicio_modelos.enriquecer_registros_con_ia(records)
-
-    _sintetizar_alertas_y_severidad(records)
-
-    fieldnames = [c for c in ORDEN_COLUMNAS_EXPORT if incluir_ia or c not in CLAVES_IA_EXPORT]
-    _aplicar_orden(records, fieldnames)
-
     if format == "json":
+        for rec in records:
+            rec.pop("flags", None)
+        if incluir_ia:
+            servicio_modelos.enriquecer_registros_con_ia(records)
+        _sintetizar_alertas_y_severidad(records)
+        fieldnames = [c for c in ORDEN_COLUMNAS_EXPORT if incluir_ia or c not in CLAVES_IA_EXPORT]
+        _aplicar_orden(records, fieldnames)
         return JSONResponse(
             content={"total": len(records), "items": records},
             headers={"Content-Disposition": "attachment; filename=validaciones.json"},
         )
 
-    if not records:
-        output = io.StringIO()
-        output.write("")
-        output.seek(0)
-        return StreamingResponse(
-            iter([output.getvalue()]),
-            media_type="text/csv; charset=utf-8",
-            headers={"Content-Disposition": "attachment; filename=validaciones.csv"},
-        )
+    return _construir_csv_validaciones(records, incluir_ia=incluir_ia)
 
-    output = io.StringIO()
-    writer = csv.DictWriter(output, fieldnames=fieldnames, extrasaction="ignore")
-    writer.writeheader()
-    writer.writerows(records)
-    output.seek(0)
-    return StreamingResponse(
-        iter([output.getvalue()]),
-        media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": "attachment; filename=validaciones.csv"},
+
+@router.get("/export/completo")
+def exportar_validaciones_completas(
+    carga_id: str | None = Query(
+        None,
+        description="Si se omite, descarga TODAS las validaciones de la BD (todas las cargas)",
+    ),
+    db: Session = Depends(obtener_sesion_bd),
+):
+    """
+    Descarga en CSV toda la data ya validada (post-ETL), con enriquecimiento IA
+    forzado (`incluir_ia=true`): DIAGNOSTICO_NO_RELACIONADO, CODIGO_NO_COINCIDE,
+    justificacion y accion_recomendada.
+    """
+    rows = listar_todas_validaciones(
+        db,
+        carga_id=carga_id,
+        todas_cargas=carga_id is None,
     )
+    records = [r.model_dump() for r in convertir_a_lista(rows)]
+    return _construir_csv_validaciones(records, incluir_ia=True)
 
 
 @router.get("/{id}", response_model=RegistroValidacion)

@@ -75,6 +75,8 @@ npm start
 
 Al primer arranque, si la base está vacía, se carga `others/data/datos_unificados_validaciones.csv`.
 
+**Base de datos:** por defecto el backend usa Neon Postgres (`DATABASE_URL` en `backend/.env`). Puedes volver a SQLite local descomentando la URL `sqlite:///...` en ese archivo.
+
 ## Estado actual del MVP (backend)
 
 | Área | Estado |
