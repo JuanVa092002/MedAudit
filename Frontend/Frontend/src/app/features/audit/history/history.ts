@@ -2,13 +2,18 @@ import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { forkJoin, of } from 'rxjs';
-import { switchMap } from 'rxjs/operators';
+import { switchMap, map } from 'rxjs/operators';
 
 import { CargasApi } from '@core/services/cargas-api';
 import { ValidacionesApi } from '@core/services/validaciones-api';
 import { AuditState } from '@core/services/audit-state';
 import { RespuestaCarga } from '@/app/models/api/carga';
 import { mapResumenToAuditResult } from '@/app/core/mappers/audit-mapper';
+import {
+  formatViewerDate,
+  formatViewerTime,
+  parseUtc,
+} from '@/app/core/utils/date-time';
 
 type AuditStatus = 'completed' | 'processing' | 'failed';
 
@@ -115,9 +120,14 @@ export class History implements OnInit {
   }
 
   verDetalle(auditId: string): void {
-    this.validacionesApi.resumen(auditId).subscribe({
-      next: (resumen) => {
-        const result = mapResumenToAuditResult(resumen, auditId);
+    this.cargasApi.obtener(auditId).pipe(
+      switchMap((carga) =>
+        this.validacionesApi.resumen(auditId).pipe(
+          map((resumen) => mapResumenToAuditResult(resumen, auditId, carga.created_at))
+        )
+      )
+    ).subscribe({
+      next: (result) => {
         this.auditState.setResult(result);
         this.router.navigate(['/audit/result']);
       },
@@ -140,7 +150,7 @@ export class History implements OnInit {
   }
 
   private mapCarga(carga: RespuestaCarga): AuditHistoryItem {
-    const fecha = carga.created_at ? new Date(carga.created_at) : null;
+    const fecha = parseUtc(carga.created_at);
     const status: AuditStatus =
       carga.estado === 'lista'
         ? 'completed'
@@ -150,12 +160,8 @@ export class History implements OnInit {
 
     return {
       id: carga.carga_id,
-      date: fecha
-        ? fecha.toLocaleDateString('es-CO', { day: '2-digit', month: 'short', year: 'numeric' })
-        : '—',
-      time: fecha
-        ? fecha.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })
-        : '—',
+      date: formatViewerDate(fecha),
+      time: formatViewerTime(fecha),
       inputMode: carga.mensaje_usuario.toLowerCase().includes('unificado')
         ? 'unified'
         : 'separated',

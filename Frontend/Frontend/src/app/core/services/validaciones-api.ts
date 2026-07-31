@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { map } from 'rxjs/operators';
 
 import { environment } from '@/environments/environment';
 import {
@@ -45,6 +46,19 @@ export class ValidacionesApi {
     return this.http.get<RespuestaListaValidaciones>(this.baseUrl, {
       params: buildParams(filters),
     });
+  }
+
+  /**Lista todas las validaciones de una carga con flags de IA calculados (CODIGO_NO_COINCIDE, DIAGNOSTICO_NO_RELACIONADO).*/
+  listarConIa(cargaId: string): Observable<RegistroValidacion[]> {
+    const params = new HttpParams()
+      .set('carga_id', cargaId)
+      .set('format', 'json')
+      .set('incluir_ia', 'true');
+    return this.http
+      .get<{ total: number; items: RegistroValidacion[] }>(`${this.baseUrl}/export`, {
+        params,
+      })
+      .pipe(map((r) => r.items ?? []));
   }
 
   resumen(cargaId?: string): Observable<ResumenValidaciones> {

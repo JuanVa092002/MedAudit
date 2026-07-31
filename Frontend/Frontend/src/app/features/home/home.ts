@@ -7,6 +7,7 @@ import { MetricCard } from '@/app/shared/components/metric-card/metric-card';
 import { ValidacionesApi, HealthApi } from '@core/services/validaciones-api';
 import { CargasApi } from '@core/services/cargas-api';
 import { RespuestaCarga } from '@/app/models/api/carga';
+import { formatViewerDateTime } from '@/app/core/utils/date-time';
 import { environment } from '@/environments/environment';
 
 @Component({
@@ -85,9 +86,6 @@ export class Home implements OnInit {
   }
 
   formatFecha(carga: RespuestaCarga): string {
-    if (!carga.created_at) {
-      return '—';
-    }
-    return new Date(carga.created_at).toLocaleString('es-CO');
+    return formatViewerDateTime(carga.created_at);
   }
 }

@@ -1,384 +1,469 @@
 <section class="history">
 
-  <!-- Header -->
-
   <header class="page-heading">
-
     <div class="page-heading__content">
-
-      <span class="eyebrow">
-        AUDITORÍA
-      </span>
-
-      <h1>
-        Historial de auditorías
-      </h1>
-
+      <span class="eyebrow">Auditoría</span>
+      <h1>Historial de auditorías</h1>
       <p>
-        Consulta y supervisa los procesos de auditoría realizados
-        desde MedAudit.
+        Supervisa cada proceso de validación: estado, hallazgos
+        e impacto sobre la prefactura.
       </p>
-
     </div>
 
-    <a
-      routerLink="/audit/new"
-      class="primary-action"
-    >
-      <span>+</span>
+    <a routerLink="/audit/new" class="primary-action">
+      <svg class="icon" viewBox="0 0 16 16" aria-hidden="true">
+        <path
+          d="M8 3v10M3 8h10"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.75"
+          stroke-linecap="round"
+        />
+      </svg>
       Nueva auditoría
     </a>
-
   </header>
 
 
-  <!-- Summary -->
+  <section class="summary-grid" aria-label="Resumen del historial">
 
-  <section class="summary-grid">
+    <button
+      type="button"
+      class="summary-card"
+      [class.summary-card--active]="selectedStatus === 'all'"
+      (click)="setStatus('all')"
+    >
+      <span class="summary-card__icon" aria-hidden="true">
+        <svg viewBox="0 0 20 20">
+          <path
+            d="M4 5.5h12M4 10h12M4 14.5h8"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.6"
+            stroke-linecap="round"
+          />
+        </svg>
+      </span>
+      <span class="summary-card__body">
+        <span class="summary-card__label">Total</span>
+        <strong>{{ totalAudits }}</strong>
+      </span>
+    </button>
 
-    <article class="summary-card">
+    <button
+      type="button"
+      class="summary-card summary-card--success"
+      [class.summary-card--active]="selectedStatus === 'completed'"
+      (click)="setStatus('completed')"
+    >
+      <span class="summary-card__icon" aria-hidden="true">
+        <svg viewBox="0 0 20 20">
+          <path
+            d="M5 10.2 8.2 13.5 15 6.5"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+      </span>
+      <span class="summary-card__body">
+        <span class="summary-card__label">Completadas</span>
+        <strong>{{ completedAudits }}</strong>
+      </span>
+    </button>
 
-      <div class="summary-card__icon">
-        ◷
-      </div>
+    <button
+      type="button"
+      class="summary-card summary-card--processing"
+      [class.summary-card--active]="selectedStatus === 'processing'"
+      (click)="setStatus('processing')"
+    >
+      <span class="summary-card__icon" aria-hidden="true">
+        <svg viewBox="0 0 20 20">
+          <circle
+            cx="10"
+            cy="10"
+            r="6.25"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.6"
+            stroke-dasharray="28 12"
+            stroke-linecap="round"
+          />
+        </svg>
+      </span>
+      <span class="summary-card__body">
+        <span class="summary-card__label">En proceso</span>
+        <strong>{{ processingAudits }}</strong>
+      </span>
+    </button>
 
-      <div>
-        <span class="summary-card__label">
-          Total de auditorías
-        </span>
-
-        <strong>
-          {{ totalAudits }}
-        </strong>
-      </div>
-
-    </article>
-
-
-    <article class="summary-card summary-card--success">
-
-      <div class="summary-card__icon">
-        ✓
-      </div>
-
-      <div>
-        <span class="summary-card__label">
-          Completadas
-        </span>
-
-        <strong>
-          {{ completedAudits }}
-        </strong>
-      </div>
-
-    </article>
-
-
-    <article class="summary-card summary-card--processing">
-
-      <div class="summary-card__icon">
-        ◌
-      </div>
-
-      <div>
-        <span class="summary-card__label">
-          En proceso
-        </span>
-
-        <strong>
-          {{ processingAudits }}
-        </strong>
-      </div>
-
-    </article>
-
-
-    <article class="summary-card summary-card--danger">
-
-      <div class="summary-card__icon">
-        !
-      </div>
-
-      <div>
-        <span class="summary-card__label">
-          Con error
-        </span>
-
-        <strong>
-          {{ failedAudits }}
-        </strong>
-      </div>
-
-    </article>
+    <button
+      type="button"
+      class="summary-card summary-card--danger"
+      [class.summary-card--active]="selectedStatus === 'failed'"
+      (click)="setStatus('failed')"
+    >
+      <span class="summary-card__icon" aria-hidden="true">
+        <svg viewBox="0 0 20 20">
+          <path
+            d="M10 6.2v4.4M10 13.6h.01"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+          />
+          <circle
+            cx="10"
+            cy="10"
+            r="6.5"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+          />
+        </svg>
+      </span>
+      <span class="summary-card__body">
+        <span class="summary-card__label">Con error</span>
+        <strong>{{ failedAudits }}</strong>
+      </span>
+    </button>
 
   </section>
 
 
-  <!-- History panel -->
-
   <section class="history-panel">
 
     <div class="history-panel__top">
-
       <div>
-
-        <span class="section-eyebrow">
-          REGISTRO
-        </span>
-
-        <h2>
-          Procesos recientes
-        </h2>
-
+        <span class="section-eyebrow">Registro</span>
+        <h2>Procesos recientes</h2>
       </div>
 
-      <span class="result-count">
-        {{ filteredAudits.length }} resultados
-      </span>
-
+      <div class="result-meta">
+        <span class="result-count">
+          {{ filteredAudits.length }}
+          {{ filteredAudits.length === 1 ? 'resultado' : 'resultados' }}
+        </span>
+      </div>
     </div>
 
 
-    <!-- Filters -->
-
     <div class="filters">
 
-      <div class="search-box">
-
-        <span class="search-box__icon">
-          ⌕
-        </span>
-
+      <label class="search-box">
+        <svg class="search-box__icon" viewBox="0 0 16 16" aria-hidden="true">
+          <circle
+            cx="7"
+            cy="7"
+            r="4.5"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+          />
+          <path
+            d="m10.4 10.4 3 3"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linecap="round"
+          />
+        </svg>
         <input
           type="search"
-          placeholder="Buscar por ID o tipo de fuente..."
+          placeholder="Buscar por ID o fuente…"
           [(ngModel)]="searchTerm"
+          aria-label="Buscar auditorías"
         />
+        @if (searchTerm) {
+          <button
+            type="button"
+            class="search-box__clear"
+            (click)="searchTerm = ''"
+            aria-label="Limpiar búsqueda"
+          >
+            <svg viewBox="0 0 12 12" aria-hidden="true">
+              <path
+                d="M3 3l6 6M9 3l-6 6"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+              />
+            </svg>
+          </button>
+        }
+      </label>
 
-      </div>
-
-
-      <div class="status-filter">
-
+      <div class="status-filter" role="tablist" aria-label="Filtrar por estado">
         <button
           type="button"
+          role="tab"
+          [attr.aria-selected]="selectedStatus === 'all'"
           [class.active]="selectedStatus === 'all'"
           (click)="setStatus('all')"
         >
           Todas
         </button>
-
         <button
           type="button"
+          role="tab"
+          [attr.aria-selected]="selectedStatus === 'completed'"
           [class.active]="selectedStatus === 'completed'"
           (click)="setStatus('completed')"
         >
           Completadas
+          <em>{{ completedAudits }}</em>
         </button>
-
         <button
           type="button"
+          role="tab"
+          [attr.aria-selected]="selectedStatus === 'processing'"
           [class.active]="selectedStatus === 'processing'"
           (click)="setStatus('processing')"
         >
           En proceso
+          <em>{{ processingAudits }}</em>
         </button>
-
         <button
           type="button"
+          role="tab"
+          [attr.aria-selected]="selectedStatus === 'failed'"
           [class.active]="selectedStatus === 'failed'"
           (click)="setStatus('failed')"
         >
-          Con error
+          Error
+          <em>{{ failedAudits }}</em>
         </button>
-
       </div>
 
     </div>
 
 
-    <!-- Table -->
-
     @if (filteredAudits.length > 0) {
 
       <div class="table-wrapper">
-
         <table>
-
           <thead>
-
             <tr>
               <th>Auditoría</th>
               <th>Fecha</th>
               <th>Entrada</th>
-              <th>Registros</th>
-              <th>Hallazgos</th>
+              <th class="th-num">Registros</th>
+              <th class="th-num">Hallazgos</th>
               <th>Estado</th>
-              <th></th>
+              <th class="th-action"><span class="sr-only">Acción</span></th>
             </tr>
-
           </thead>
 
-
           <tbody>
-
             @for (audit of filteredAudits; track audit.id) {
-
-              <tr>
-
+              <tr
+                [class.row--interactive]="audit.status === 'completed'"
+                (click)="audit.status === 'completed' && verDetalle(audit.id)"
+              >
                 <td>
-
                   <div class="audit-id">
-
-                    <span class="audit-id__icon">
-                      ◈
+                    <span
+                      class="audit-id__icon"
+                      [class.audit-id__icon--unified]="audit.inputMode === 'unified'"
+                      aria-hidden="true"
+                    >
+                      @if (audit.inputMode === 'unified') {
+                        <svg viewBox="0 0 16 16">
+                          <rect
+                            x="3"
+                            y="2.5"
+                            width="10"
+                            height="11"
+                            rx="1.5"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.4"
+                          />
+                          <path
+                            d="M5.5 6h5M5.5 8.5h5M5.5 11h3"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.3"
+                            stroke-linecap="round"
+                          />
+                        </svg>
+                      } @else {
+                        <svg viewBox="0 0 16 16">
+                          <path
+                            d="M3.5 4.5h3.5v3.5H3.5zM9 4.5h3.5v3.5H9zM3.5 10h3.5v3.5H3.5zM9 10h3.5v3.5H9z"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="1.3"
+                            stroke-linejoin="round"
+                          />
+                        </svg>
+                      }
                     </span>
 
                     <div>
-                      <strong>
-                        {{ audit.id }}
-                      </strong>
-
+                      <strong class="mono">{{ audit.id }}</strong>
                       <span>
-                        Auditoría clínica
+                        {{ audit.inputMode === 'unified' ? 'Carga unificada' : 'Carga separada' }}
                       </span>
                     </div>
-
                   </div>
-
                 </td>
 
-
                 <td>
-
                   <div class="date-cell">
                     <strong>{{ audit.date }}</strong>
                     <span>{{ audit.time }}</span>
                   </div>
-
                 </td>
 
-
                 <td>
-
                   <div class="source-cell">
-
-                    <span
-                      class="source-cell__indicator"
-                      [class.source-cell__indicator--multiple]="audit.inputMode === 'separated'"
-                    ></span>
-
                     <div>
-                      <strong>
-                        {{ audit.source }}
-                      </strong>
-
+                      <strong>{{ audit.source }}</strong>
                       <span>
                         @if (audit.inputMode === 'separated') {
                           Pacientes · Prefactura · Historia · Atenciones
                         } @else {
-                          Archivo consolidado
+                          Archivo consolidado CSV
                         }
                       </span>
                     </div>
-
                   </div>
-
                 </td>
 
-
-                <td>
-                  <span class="numeric-value">
-                    {{ formatNumber(audit.records) }}
-                  </span>
+                <td class="td-num">
+                  <span class="numeric-value">{{ formatNumber(audit.records) }}</span>
                 </td>
 
-
-                <td>
-
+                <td class="td-num">
                   @if (audit.findings > 0) {
-
                     <span class="findings">
+                      <svg viewBox="0 0 12 12" aria-hidden="true">
+                        <path
+                          d="M6 2.2 10.2 9.5H1.8L6 2.2Z"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1.2"
+                          stroke-linejoin="round"
+                        />
+                        <path
+                          d="M6 5v2.2M6 8.8h.01"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1.2"
+                          stroke-linecap="round"
+                        />
+                      </svg>
                       {{ formatNumber(audit.findings) }}
                     </span>
-
                   } @else {
-
-                    <span class="findings findings--empty">
-                      —
-                    </span>
-
+                    <span class="findings findings--empty">—</span>
                   }
-
                 </td>
 
-
                 <td>
-
                   <span
                     class="status"
                     [class.status--success]="audit.status === 'completed'"
                     [class.status--processing]="audit.status === 'processing'"
                     [class.status--danger]="audit.status === 'failed'"
                   >
-
-                    <i></i>
-
+                    @if (audit.status === 'completed') {
+                      <svg viewBox="0 0 12 12" aria-hidden="true">
+                        <path
+                          d="M2.5 6.2 4.8 8.5 9.5 3.5"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1.5"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        />
+                      </svg>
+                    } @else if (audit.status === 'processing') {
+                      <svg class="spin" viewBox="0 0 12 12" aria-hidden="true">
+                        <circle
+                          cx="6"
+                          cy="6"
+                          r="4"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1.4"
+                          stroke-dasharray="16 8"
+                          stroke-linecap="round"
+                        />
+                      </svg>
+                    } @else {
+                      <svg viewBox="0 0 12 12" aria-hidden="true">
+                        <path
+                          d="M6 3.2v3.4M6 8.7h.01"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1.5"
+                          stroke-linecap="round"
+                        />
+                      </svg>
+                    }
                     {{ statusLabel(audit.status) }}
-
                   </span>
-
                 </td>
 
-
-                <td>
-
+                <td class="td-action">
                   <button
                     type="button"
                     class="view-button"
                     [disabled]="audit.status !== 'completed'"
-                    (click)="verDetalle(audit.id)"
+                    (click)="verDetalle(audit.id); $event.stopPropagation()"
                   >
                     Ver
-                    <span>→</span>
+                    <svg viewBox="0 0 14 14" aria-hidden="true">
+                      <path
+                        d="M3 7h8M8 3.5 11.5 7 8 10.5"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.5"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      />
+                    </svg>
                   </button>
-
                 </td>
-
               </tr>
-
             }
-
           </tbody>
-
         </table>
-
       </div>
 
     } @else {
 
       <div class="empty-state">
-
-        <div class="empty-state__icon">
-          ⌕
+        <div class="empty-state__icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <circle
+              cx="11"
+              cy="11"
+              r="6.5"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+            />
+            <path
+              d="m16 16 4 4"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+              stroke-linecap="round"
+            />
+          </svg>
         </div>
-
-        <h3>
-          No encontramos auditorías
-        </h3>
-
-        <p>
-          No hay procesos que coincidan con los filtros seleccionados.
-        </p>
-
-        <button
-          type="button"
-          class="clear-button"
-          (click)="clearFilters()"
-        >
+        <h3>No hay coincidencias</h3>
+        <p>Ajusta la búsqueda o el filtro de estado para ver otros procesos.</p>
+        <button type="button" class="clear-button" (click)="clearFilters()">
           Limpiar filtros
         </button>
-
       </div>
 
     }
