@@ -48,7 +48,8 @@ Registro de decisiones para que el equipo no tenga que adivinar el *por qué*.
 
 | Decisión | Motivo |
 |----------|--------|
-| `incluir_ia=true` como parámetro opcional del `/export` | Separar el dataset crudo (BI) del etiquetado (ML) sin romper consumidores existentes |
+| Enriquecimiento IA **siempre activo** en `/export` (sin parámetro `incluir_ia`) | El dataset exportado es uno solo: validado + etiquetado con IA para BI y ML |
+| `CODIGO_NO_COINCIDE` con verificación DL (TextCNN predict-and-compare) además de la regla exacta | La regla exacta nunca dispara (HC y prefactura traen el mismo código); el modelo re-deriva el código esperado del texto clínico |
 | 5 columnas binarias (0/1) en `CONSTANT_CASE` | Modelo multi-label en lugar de una sola clase; un caso puede tener varias inconsistencias activas |
 | `alertas` (etiquetas activas separadas por ` \| `) en lugar de `alerta_principal`/`inconsistencia`/`descripcion_inconsistencia` | Listar todas las activas, no solo una; menos columnas redundantes |
 | `severidad` = la más crítica activa, o **vacía** si ninguna | Diferenciar visualmente "sin inconsistencia" de "consistente con baja severidad" |

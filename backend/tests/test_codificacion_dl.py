@@ -138,6 +138,40 @@ def test_servicio_codificacion_predecir_si_artefactos():
     assert len(resultado["top_k"]) >= 1
 
 
+def test_servicio_predecir_lote_errores(tmp_path):
+    servicio = ServicioCodificacion(tarea="codigo_cups", directorio=tmp_path)
+    with pytest.raises(ValueError):
+        servicio.predecir_lote(["Consulta"], modelo="bert")
+    with pytest.raises(FileNotFoundError):
+        servicio.predecir_lote(["Consulta"])
+
+
+def test_servicio_predecir_lote_y_verificar_codigos_si_artefactos():
+    servicio = ServicioCodificacion(tarea="codigo_cups")
+    ruta_cfg = servicio.directorio / "textcnn" / "config_entrenamiento.json"
+    if not (servicio.directorio / "textcnn" / "textcnn.pt").exists():
+        pytest.skip("Artefacto TextCNN de codigo_cups no entrenado")
+    clases = set(json.loads(ruta_cfg.read_text(encoding="utf-8"))["clases"])
+
+    predicciones = servicio.predecir_lote(["Angioplastia coronaria", "Hemograma completo"])
+    assert len(predicciones) == 2
+    for pred in predicciones:
+        assert pred["clase_predicha"] in clases
+        assert 0.0 < pred["confianza"] <= 1.0
+        assert len(pred["top_k"]) >= 1
+
+    resultados = servicio.verificar_codigos(
+        [
+            ("Angioplastia coronaria", "391201"),
+            ("Angioplastia coronaria", "881332"),
+        ]
+    )
+    assert resultados[0]["coincide"] is True
+    assert resultados[1]["coincide"] is False
+    assert resultados[1]["codigo_esperado"] == "391201"
+    assert resultados[1]["confianza"] >= 0.5
+
+
 # ---------------------------------------------------------------------------
 # Tokenización y TextCNN
 # ---------------------------------------------------------------------------

@@ -133,12 +133,13 @@ PuertoModeloDl (app/ml/port.py)
 
 ### Enriquecimiento IA del export
 
-El endpoint `GET /api/v1/validaciones/export?incluir_ia=true` enriquece cada fila con etiquetas
+El endpoint `GET /api/v1/validaciones/export` enriquece siempre cada fila con etiquetas
 **multi-label** a partir de las 5 inconsistencias binarias (3 estructurales de `rules.py` +
-2 semánticas de la capa de conocimiento `knowledge.py`). La columna `alertas` lista las
-etiquetas activas y `severidad` toma la más crítica (sin cargar el modelo RoBERTa en este
-flujo, que es masivo). El compositor de justificación/acción (`_componer_auditoria_multilabel`)
-describe las inconsistencias sin afirmación clínica absoluta.
+2 semánticas: la capa de conocimiento `knowledge.py` para DIAGNOSTICO_NO_RELACIONADO y la
+TextCNN de codificación —predict-and-compare— para CODIGO_NO_COINCIDE). La columna `alertas`
+lista las etiquetas activas y `severidad` toma la más crítica (sin cargar el modelo RoBERTa
+en este flujo, que es masivo). El compositor de justificación/acción
+(`_componer_auditoria_multilabel`) describe las inconsistencias sin afirmación clínica absoluta.
 
 ### Capa de conocimiento determinística
 

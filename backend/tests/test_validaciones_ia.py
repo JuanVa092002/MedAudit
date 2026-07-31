@@ -1,6 +1,9 @@
 """Pruebas del enriquecimiento IA y de la sintesis de alertas/severidad."""
 
+import pytest
+
 from app.api.v1.validaciones import _sintetizar_alertas_y_severidad
+from app.ml.codificacion.servicio import ServicioCodificacion
 from app.ml.service import servicio_modelos
 
 COLUMNAS_IA = [
@@ -89,6 +92,51 @@ def test_enriquecer_codigo_no_coincide_binario():
     assert fila["VALIDADO"] == 0
     assert "no coincide" in fila["justificacion"]
     assert "ACCION" not in fila["justificacion"]
+
+
+def test_enriquecer_codigo_no_coincide_por_textcnn():
+    """HC y prefactura traen el mismo codigo, pero no corresponde al texto clinico.
+
+    La regla exacta no dispara (codigos iguales); la verificacion DL
+    predict-and-compare detecta que el codigo facturado es inconsistente con la
+    descripcion clinica.
+    """
+    servicio = ServicioCodificacion(tarea="codigo_cups")
+    if not (servicio.directorio / "textcnn" / "textcnn.pt").exists():
+        pytest.skip("Artefacto TextCNN de codigo_cups no entrenado")
+    fila = servicio_modelos.enriquecer_registros_con_ia(
+        [
+            _registro(
+                VALIDADO=1,
+                codigo_cups="881332",
+                codigo_cups_facturado="881332",
+                descripcion="Angioplastia coronaria",
+                descripcion_servicio_facturado="Angioplastia coronaria",
+            )
+        ]
+    )[0]
+    assert fila["CODIGO_NO_COINCIDE"] == 1
+    assert fila["VALIDADO"] == 0
+    just = fila["justificacion"]
+    assert "no coincide" in just
+    assert "391201" in just
+    assert "TextCNN" in just
+
+
+def test_enriquecer_degrada_sin_artefactos_dl(monkeypatch):
+    """Si los artefactos TextCNN no estan entrenados, queda solo la regla exacta."""
+    intentos = []
+
+    def _sin_artefactos(self, pares, *, modelo="textcnn"):
+        intentos.append(len(pares))
+        raise FileNotFoundError("Artefactos no entrenados")
+
+    monkeypatch.setattr(ServicioCodificacion, "verificar_codigos", _sin_artefactos)
+    fila = servicio_modelos.enriquecer_registros_con_ia([_registro(VALIDADO=1)])[0]
+    assert intentos == [1], "la verificacion DL debe intentarse sobre el registro"
+    assert fila["CODIGO_NO_COINCIDE"] == 0
+    assert fila["VALIDADO"] == 1
+    assert "VALIDACION:" in fila["justificacion"]
 
 
 # --- Sintesis: alertas + severidad (export) ---
