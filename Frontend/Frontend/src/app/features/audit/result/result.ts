@@ -5,6 +5,7 @@ import { Router } from '@angular/router';
 import { AuditResultSummary } from '@/app/models/audit-result';
 import { RegistroValidacion } from '@/app/models/api/validacion';
 import { formatViewerDateTime } from '@/app/core/utils/date-time';
+import { formatMoney } from '@/app/core/utils/money';
 import { AuditState } from '@core/services/audit-state';
 import { ValidacionesApi } from '@core/services/validaciones-api';
 
@@ -292,16 +293,7 @@ export class Result implements OnInit, OnDestroy {
     return new Intl.NumberFormat('es-CO').format(value);
   }
 
-  formatMoney(value: number | null | undefined): string {
-    if (value === null || value === undefined) {
-      return '—';
-    }
-    return new Intl.NumberFormat('es-CO', {
-      style: 'currency',
-      currency: 'COP',
-      maximumFractionDigits: 0,
-    }).format(value);
-  }
+  formatMoney = formatMoney;
 
   formatFecha(value: string | null | undefined): string {
     return formatViewerDateTime(value);

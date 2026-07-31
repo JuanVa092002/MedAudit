@@ -26,37 +26,34 @@
   }
 
 
-  <section class="metrics-grid">
+  <section class="metrics-grid" aria-label="Indicadores generales">
 
     <app-metric-card
       label="Auditorías realizadas"
-      [value]="metrics.audits"
+      [value]="formatNumber(metrics.audits)"
       description="Procesos completados"
     />
 
     <app-metric-card
       label="Inconsistencias"
-      [value]="metrics.inconsistencies"
+      [value]="formatNumber(metrics.inconsistencies)"
       description="Hallazgos detectados"
       variant="danger"
     />
 
     <app-metric-card
       label="Casos consistentes"
-      [value]="metrics.consistent"
-      description="Sin inconsistencias detectadas"
+      [value]="formatNumber(metrics.consistent)"
+      description="Sin inconsistencias"
       variant="success"
     />
 
     <app-metric-card
       label="Impacto potencial"
-      [value]="
-        metrics.potentialLeakage !== null
-          ? '$ ' + metrics.potentialLeakage
-          : null
-      "
-      description="Valor estimado identificado"
+      [value]="formatMoney(metrics.potentialLeakage)"
+      description="Valor identificado"
       variant="warning"
+      [nowrap]="true"
     />
 
   </section>

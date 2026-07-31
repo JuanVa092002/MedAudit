@@ -8,6 +8,7 @@ import { ValidacionesApi, HealthApi } from '@core/services/validaciones-api';
 import { CargasApi } from '@core/services/cargas-api';
 import { RespuestaCarga } from '@/app/models/api/carga';
 import { formatViewerDateTime } from '@/app/core/utils/date-time';
+import { formatMoney } from '@/app/core/utils/money';
 import { environment } from '@/environments/environment';
 
 @Component({
@@ -64,10 +65,7 @@ export class Home implements OnInit {
           resumen.total_registros != null && resumen.total_inconsistencias != null
             ? resumen.total_registros - resumen.total_inconsistencias
             : null,
-        potentialLeakage:
-          resumen.valor_inconsistencias != null
-            ? Math.round(resumen.valor_inconsistencias)
-            : null,
+        potentialLeakage: resumen.valor_inconsistencias ?? null,
       };
       this.dataStatus = (resumen.total_registros ?? 0) > 0 ? 'ok' : 'error';
     });
@@ -87,5 +85,14 @@ export class Home implements OnInit {
 
   formatFecha(carga: RespuestaCarga): string {
     return formatViewerDateTime(carga.created_at);
+  }
+
+  formatMoney = formatMoney;
+
+  formatNumber(value: number | null | undefined): string {
+    if (value === null || value === undefined) {
+      return '—';
+    }
+    return new Intl.NumberFormat('es-CO').format(value);
   }
 }

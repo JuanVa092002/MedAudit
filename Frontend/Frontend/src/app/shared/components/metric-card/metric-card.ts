@@ -12,4 +12,6 @@ export class MetricCard {
   @Input() description = '';
   @Input() trend = '';
   @Input() variant: 'default' | 'success' | 'warning' | 'danger' = 'default';
+  /** Valor largo en una sola línea con tipografía ajustada (montos COP). */
+  @Input() nowrap = false;
 }
