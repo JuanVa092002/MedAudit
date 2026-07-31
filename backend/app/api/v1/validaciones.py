@@ -88,16 +88,6 @@ ORDEN_COLUMNAS_EXPORT: list[str] = [
     "ciudad_paciente",
 ]
 
-CLAVES_IA_EXPORT: frozenset[str] = frozenset(
-    {
-        "DIAGNOSTICO_NO_RELACIONADO",
-        "CODIGO_NO_COINCIDE",
-        "justificacion",
-        "accion_recomendada",
-    }
-)
-
-
 def _aplicar_orden(records: list[dict], orden: list[str]) -> None:
     """Reordena las claves de cada registro segun ``orden`` (in-place)."""
     for rec in records:
@@ -199,20 +189,20 @@ def resumen_validaciones(
     return obtener_resumen(db, carga_id=carga_id)
 
 
-def _construir_csv_validaciones(records: list[dict], *, incluir_ia: bool) -> StreamingResponse:
-    """Serializa registros a CSV descargable con columnas ordenadas."""
+def _construir_csv_validaciones(records: list[dict]) -> StreamingResponse:
+    """Serializa registros a CSV descargable con columnas ordenadas.
+
+    El enriquecimiento IA (DIAGNOSTICO_NO_RELACIONADO, CODIGO_NO_COINCIDE,
+    justificacion, accion_recomendada) se aplica siempre a cada export.
+    """
     for rec in records:
         rec.pop("flags", None)
 
-    if incluir_ia:
-        servicio_modelos.enriquecer_registros_con_ia(records)
-
+    servicio_modelos.enriquecer_registros_con_ia(records)
     _sintetizar_alertas_y_severidad(records)
+    _aplicar_orden(records, ORDEN_COLUMNAS_EXPORT)
 
-    fieldnames = [c for c in ORDEN_COLUMNAS_EXPORT if incluir_ia or c not in CLAVES_IA_EXPORT]
-    _aplicar_orden(records, fieldnames)
-
-    filename = "validaciones_completas_ia.csv" if incluir_ia else "validaciones.csv"
+    filename = "validaciones_completas_ia.csv"
     if not records:
         return StreamingResponse(
             iter([""]),
@@ -221,7 +211,7 @@ def _construir_csv_validaciones(records: list[dict], *, incluir_ia: bool) -> Str
         )
 
     output = io.StringIO()
-    writer = csv.DictWriter(output, fieldnames=fieldnames, extrasaction="ignore")
+    writer = csv.DictWriter(output, fieldnames=ORDEN_COLUMNAS_EXPORT, extrasaction="ignore")
     writer.writeheader()
     writer.writerows(records)
     output.seek(0)
@@ -257,12 +247,13 @@ def exportar_validaciones(
     eps: str | None = None,
     alerta: str | None = None,
     severidad: str | None = None,
-    incluir_ia: bool = Query(False, description="Añade predicción IA + justificación por fila"),
     db: Session = Depends(obtener_sesion_bd),
 ):
     """
     Exportación masiva para Power BI, Looker, Data Studio o notebooks ML.
-    Mismos filtros que GET /validaciones, sin paginación.
+    Mismos filtros que GET /validaciones, sin paginación. Cada fila siempre
+    se enriquece con las etiquetas IA (DIAGNOSTICO_NO_RELACIONADO,
+    CODIGO_NO_COINCIDE, justificacion, accion_recomendada).
     """
     rows = listar_todas_validaciones(
         db,
@@ -283,17 +274,15 @@ def exportar_validaciones(
     if format == "json":
         for rec in records:
             rec.pop("flags", None)
-        if incluir_ia:
-            servicio_modelos.enriquecer_registros_con_ia(records)
+        servicio_modelos.enriquecer_registros_con_ia(records)
         _sintetizar_alertas_y_severidad(records)
-        fieldnames = [c for c in ORDEN_COLUMNAS_EXPORT if incluir_ia or c not in CLAVES_IA_EXPORT]
-        _aplicar_orden(records, fieldnames)
+        _aplicar_orden(records, ORDEN_COLUMNAS_EXPORT)
         return JSONResponse(
             content={"total": len(records), "items": records},
             headers={"Content-Disposition": "attachment; filename=validaciones.json"},
         )
 
-    return _construir_csv_validaciones(records, incluir_ia=incluir_ia)
+    return _construir_csv_validaciones(records)
 
 
 @router.get("/export/completo")
@@ -305,9 +294,9 @@ def exportar_validaciones_completas(
     db: Session = Depends(obtener_sesion_bd),
 ):
     """
-    Descarga en CSV toda la data ya validada (post-ETL), con enriquecimiento IA
-    forzado (`incluir_ia=true`): DIAGNOSTICO_NO_RELACIONADO, CODIGO_NO_COINCIDE,
-    justificacion y accion_recomendada.
+    Descarga en CSV toda la data ya validada (post-ETL), con enriquecimiento IA:
+    DIAGNOSTICO_NO_RELACIONADO, CODIGO_NO_COINCIDE, justificacion y
+    accion_recomendada.
     """
     rows = listar_todas_validaciones(
         db,
@@ -315,7 +304,7 @@ def exportar_validaciones_completas(
         todas_cargas=carga_id is None,
     )
     records = [r.model_dump() for r in convertir_a_lista(rows)]
-    return _construir_csv_validaciones(records, incluir_ia=True)
+    return _construir_csv_validaciones(records)
 
 
 @router.get("/{id}", response_model=RegistroValidacion)

@@ -32,20 +32,29 @@ solo consume adapters DL registrados + una capa de conocimiento determinística.
 Implementar el contrato `PuertoModeloDl` en `adapters/` y registrarlo en `registry.py` **sin
 cambiar rutas** de `app/api/v1/inferencia.py`.
 
-## Enriquecimiento IA del export (`/validaciones/export?incluir_ia=true`)
+## Enriquecimiento IA del export (`/validaciones/export`)
+
+El enriquecimiento IA se aplica **siempre** a cada export (CSV y JSON).
 
 `ServicioModelos.enriquecer_registros_con_ia` añade por fila, en formato **multi-label**:
 
 - `DIAGNOSTICO_NO_RELACIONADO` (0/1) — capa de conocimiento (`evaluar_relacion`)
-- `CODIGO_NO_COINCIDE` (0/1) — regla CUPS `cups_hc != cups_facturado`
+- `CODIGO_NO_COINCIDE` (0/1) — dos capas:
+  1. Regla exacta (determinística): `cups_hc != cups_facturado`.
+  2. **Verificación DL (TextCNN de `codificacion/`, predict-and-compare)**: si la regla
+     exacta no dispara, el modelo re-deriva el código CUPS esperado desde el texto
+     clínico (`descripcion`) y lo compara con el facturado. Detecta facturación con
+     código inconsistente aunque HC y prefactura traigan el mismo código. Sin
+     artefactos entrenados se degrada a solo la regla exacta.
 - `justificacion` — descripción de las inconsistencias activas (sin afirmar clínica)
 - `accion_recomendada` — acción recomendada por inconsistencia
 - `VALIDADO` — se reCalcula a 0 si **cualquiera** de las 5 binarias está activa
 
 La capa de IA **no carga el RoBERTa** en este flujo: usa `knowledge.evaluar_relacion`
-(determinística) y `_componer_auditoria_multilabel` (composición de texto), lo que hace el
-export masivo rápido. El RoBERTa solo se carga vía el clasificador Zero-Shot del endpoint
-ad-hoc `/inferencia/semantica`.
+(determinística), la TextCNN de codificación (carga perezosa y cacheada) y
+`_componer_auditoria_multilabel` (composición de texto), lo que hace el export masivo
+rápido. El RoBERTa solo se carga vía el clasificador Zero-Shot del endpoint ad-hoc
+`/inferencia/semantica`.
 
 Lo trigacional de alertas/severidad (en `app/api/v1/validaciones.py`):
 
