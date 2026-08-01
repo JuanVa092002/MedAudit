@@ -1,4 +1,4 @@
-"""Consultas y transformaciones sobre validaciones (dashboard, export, CRUD)."""
+"""Consultas y transformaciones sobre validaciones (dashboard, export)."""
 
 from __future__ import annotations
 
@@ -10,7 +10,6 @@ from sqlalchemy.orm import Session
 from app.models.carga import Carga
 from app.models.validacion import Validacion
 from app.schemas.validacion import RegistroValidacion, RespuestaBanderas, ResumenValidaciones
-from app.services.rules import calcular_banderas
 
 
 def derivar_alerta_y_severidad(v: Validacion) -> tuple[str | None, str | None]:
@@ -238,26 +237,6 @@ def listar_todas_validaciones(
     )
 
 
-def obtener_validacion_por_id(db: Session, validacion_id: int) -> Validacion | None:
-    return db.query(Validacion).filter(Validacion.id == validacion_id).first()
-
-
-def obtener_validacion_por_detalle(db: Session, id_detalle: str) -> Validacion | None:
-    return db.query(Validacion).filter(Validacion.id_detalle == id_detalle).first()
-
-
-def resolver_validacion(db: Session, validacion_id: int | None, id_detalle: str | None) -> Validacion | None:
-    if validacion_id is not None:
-        return obtener_validacion_por_id(db, validacion_id)
-    if id_detalle:
-        return obtener_validacion_por_detalle(db, id_detalle)
-    return None
-
-
-def obtener_validaciones_por_atencion(db: Session, id_atencion: str) -> list[Validacion]:
-    return db.query(Validacion).filter(Validacion.id_atencion == id_atencion).all()
-
-
 def obtener_resumen(db: Session, carga_id: str | None = None) -> ResumenValidaciones:
     consulta = db.query(Validacion)
     activa = carga_id or obtener_id_carga_activa(db)
@@ -346,55 +325,9 @@ def obtener_resumen(db: Session, carga_id: str | None = None) -> ResumenValidaci
     )
 
 
-def aplicar_actualizacion(db: Session, validacion: Validacion, datos: dict) -> Validacion:
-    for campo, valor in datos.items():
-        if valor is not None:
-            setattr(validacion, campo, valor)
-    db.commit()
-    db.refresh(validacion)
-    return validacion
-
-
-def revalidar(db: Session, validacion: Validacion) -> Validacion:
-    banderas = calcular_banderas(
-        estado_conciliacion=validacion.estado_conciliacion,
-        cantidad_realizada=validacion.cantidad_realizada,
-        cantidad_facturada=validacion.cantidad_facturada,
-        soporte_clinico=validacion.soporte_clinico,
-    )
-    validacion.cantidad_discordante = banderas["cantidad_discordante"]
-    validacion.no_facturado = banderas["no_facturado"]
-    validacion.sin_soporte_clinico = banderas["sin_soporte_clinico"]
-    validacion.validado = banderas["validado"]
-    validacion.inconsistencia = banderas["inconsistencia"]
-    validacion.descripcion_inconsistencia = banderas["descripcion_inconsistencia"]
-    db.commit()
-    db.refresh(validacion)
-    return validacion
-
-
 def convertir_a_lista(validaciones: list[Validacion]) -> list[RegistroValidacion]:
     return [_a_registro(v) for v in validaciones]
 
 
-def convertir_a_detalle(validacion: Validacion) -> RegistroValidacion:
-    return _a_registro(validacion)
-
-
 def calcular_total_paginas(total: int, page_size: int) -> int:
     return max(1, math.ceil(total / page_size)) if total else 1
-
-
-def obtener_campos_esquema() -> list[dict]:
-    """Catálogo de campos expuestos por la API (para Frontend, BI y ML)."""
-    campos = []
-    for nombre, info in RegistroValidacion.model_fields.items():
-        campos.append(
-            {
-                "nombre": nombre,
-                "tipo": str(info.annotation),
-                "descripcion": info.description or "",
-                "requerido": info.is_required(),
-            }
-        )
-    return campos

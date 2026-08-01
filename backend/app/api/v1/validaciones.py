@@ -1,31 +1,22 @@
 import csv
 import io
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 from fastapi.responses import JSONResponse, StreamingResponse
 from sqlalchemy.orm import Session
 
 from app.core.database import obtener_sesion_bd
 from app.ml.service import servicio_modelos
-from app.schemas.inferencia import RespuestaInferencia
 from app.schemas.validacion import (
-    ActualizacionValidacion,
-    RegistroValidacion,
     RespuestaListaValidaciones,
     ResumenValidaciones,
 )
 from app.services.validaciones import (
-    aplicar_actualizacion,
     calcular_total_paginas,
-    convertir_a_detalle,
     convertir_a_lista,
     listar_todas_validaciones,
     listar_validaciones_servicio,
-    obtener_campos_esquema,
     obtener_resumen,
-    obtener_validacion_por_detalle,
-    obtener_validacion_por_id,
-    revalidar,
 )
 
 router = APIRouter()
@@ -125,17 +116,6 @@ def _sintetizar_alertas_y_severidad(records: list[dict]) -> None:
         rec["severidad"] = "ALTA" if "ALTA" in sevs else ("MEDIA" if sevs else "")
 
 
-def _resolver_validacion_ruta(db: Session, id_value: str):
-    if id_value.isdigit():
-        validacion = obtener_validacion_por_id(db, int(id_value))
-        if validacion:
-            return validacion
-    validacion = obtener_validacion_por_detalle(db, id_value)
-    if validacion:
-        return validacion
-    raise HTTPException(status_code=404, detail="Validación no encontrada")
-
-
 @router.get("", response_model=RespuestaListaValidaciones)
 def listar_validaciones(
     page: int = Query(1, ge=1),
@@ -222,17 +202,6 @@ def _construir_csv_validaciones(records: list[dict]) -> StreamingResponse:
     )
 
 
-@router.get("/schema")
-def esquema_validaciones() -> dict:
-    """Catálogo de campos para Frontend / ML / BI."""
-    fields = obtener_campos_esquema()
-    return {
-        "fuente": "Equivalente a others/data/datos_unificados_validaciones.csv + extras API",
-        "total_campos": len(fields),
-        "campos": fields,
-    }
-
-
 @router.get("/export")
 def exportar_validaciones(
     format: str = Query("csv", pattern="^(csv|json)$"),
@@ -305,33 +274,3 @@ def exportar_validaciones_completas(
     )
     records = [r.model_dump() for r in convertir_a_lista(rows)]
     return _construir_csv_validaciones(records)
-
-
-@router.get("/{id}", response_model=RegistroValidacion)
-def obtener_validacion(id: str, db: Session = Depends(obtener_sesion_bd)) -> RegistroValidacion:
-    validacion = _resolver_validacion_ruta(db, id)
-    return convertir_a_detalle(validacion)
-
-
-@router.patch("/{id}", response_model=RegistroValidacion)
-def actualizar_validacion(
-    id: str,
-    patch: ActualizacionValidacion,
-    db: Session = Depends(obtener_sesion_bd),
-) -> RegistroValidacion:
-    validacion = _resolver_validacion_ruta(db, id)
-    updated = aplicar_actualizacion(db, validacion, patch.model_dump(exclude_unset=True))
-    return convertir_a_detalle(updated)
-
-
-@router.post("/{id}/revalidar", response_model=RegistroValidacion)
-def revalidar_validacion(id: str, db: Session = Depends(obtener_sesion_bd)) -> RegistroValidacion:
-    validacion = _resolver_validacion_ruta(db, id)
-    updated = revalidar(db, validacion)
-    return convertir_a_detalle(updated)
-
-
-@router.post("/{id}/auditar", response_model=RespuestaInferencia)
-def auditar_validacion(id: str, db: Session = Depends(obtener_sesion_bd)) -> RespuestaInferencia:
-    validacion = _resolver_validacion_ruta(db, id)
-    return servicio_modelos.inferir_validacion(db, validacion, mode="both", save=True)

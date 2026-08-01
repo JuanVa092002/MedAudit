@@ -1,15 +1,14 @@
 # API HTTP v1
 
-Endpoints que consumen Frontend, BI y herramientas externas.
+Endpoints que consume el Frontend (flujo de auditoría).
 
 | Archivo | Responsabilidad |
 |---------|-----------------|
 | `router.py` | Monta todos los routers |
-| `health.py` | Salud y metadata |
+| `health.py` | Salud (`/health`) |
 | `cargas.py` | Upload IPS + estado ETL |
-| `validaciones.py` | Data, resumen, schema, export, CRUD |
-| `inferencia.py` | Predicciones ML/DL |
-| `modelos.py` | Catálogo de modelos |
+| `validaciones.py` | Lista, resumen, export (con IA) |
+| `inferencia.py` | Estado de modelos (`/status`) |
 
 Contratos JSON → [`app/schemas/`](../../schemas/README.md)
 

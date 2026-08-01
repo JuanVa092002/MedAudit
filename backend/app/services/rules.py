@@ -89,23 +89,3 @@ def construir_alertas_desde_registro(registro: dict, modelo_usado: str) -> list[
         )
 
     return alertas
-
-
-def validacion_a_dict(validacion) -> dict:
-    return {
-        "id": validacion.id,
-        "id_detalle": validacion.id_detalle,
-        "id_atencion": validacion.id_atencion,
-        "estado_conciliacion": validacion.estado_conciliacion,
-        "codigo_cups": validacion.codigo_cups,
-        "codigo_cups_unificado": validacion.codigo_cups_unificado,
-        "cantidad_realizada": validacion.cantidad_realizada,
-        "cantidad_facturada": validacion.cantidad_facturada,
-        "soporte_clinico": validacion.soporte_clinico,
-        "cantidad_discordante": validacion.cantidad_discordante,
-        "no_facturado": validacion.no_facturado,
-        "sin_soporte_clinico": validacion.sin_soporte_clinico,
-        "descripcion": validacion.descripcion,
-        "descripcion_diagnostico_atencion": validacion.descripcion_diagnostico_atencion,
-        "descripcion_servicio_facturado": validacion.descripcion_servicio_facturado,
-    }

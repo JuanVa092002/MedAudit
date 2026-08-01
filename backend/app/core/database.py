@@ -48,6 +48,6 @@ def obtener_sesion_bd() -> Generator[Session, None, None]:
 
 def inicializar_bd() -> None:
     """Crea las tablas si no existen."""
-    from app.models import carga, prediccion, validacion  # noqa: F401
+    from app.models import carga, validacion  # noqa: F401
 
     Base.metadata.create_all(bind=motor)

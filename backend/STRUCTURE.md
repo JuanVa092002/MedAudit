@@ -21,30 +21,26 @@ backend/
 │   │
 │   ├── api/v1/            ← Endpoints HTTP (lo que consume Frontend)
 │   │   ├── router.py      ← Registra todas las rutas
-│   │   ├── health.py      ← /health, /meta
+│   │   ├── health.py      ← /health
 │   │   ├── cargas.py      ← Subir CSV IPS + estado ETL
-│   │   ├── validaciones.py← Data unificada, resumen, export (con IA), CRUD
-│   │   ├── inferencia.py  ← /inferencia/ml|dl|semantica + status
-│   │   ├── codificacion.py← POST /codificacion/predecir (codificación CUPS automática)
-│   │   └── modelos.py     ← Listado de modelos registrados
+│   │   ├── validaciones.py← Lista, resumen, export (con IA)
+│   │   └── inferencia.py  ← GET /inferencia/status
 │   │
 │   ├── schemas/           ← Contratos JSON (request/response) — Pydantic
 │   │   ├── carga.py
 │   │   ├── validacion.py  ← Misma forma que datos_unificados_validaciones.csv
-│   │   ├── inferencia.py
-│   │   ├── codificacion.py
+│   │   ├── inferencia.py  ← Estado de modelos
 │   │   └── health.py
 │   │
 │   ├── models/            ← Tablas SQLite (persistencia)
 │   │   ├── carga.py
-│   │   ├── validacion.py
-│   │   └── prediccion.py
+│   │   └── validacion.py
 │   │
 │   ├── services/          ← Lógica de negocio (sin HTTP)
 │   │   ├── cargas.py      ← Crear/procesar cargas
 │   │   ├── etl.py         ← CSV crudos subidos → formato unificado
 │   │   ├── seed.py        ← Carga inicial desde CSV unificado
-│   │   ├── validaciones.py← Listar, filtrar, patch, resumen, export
+│   │   ├── validaciones.py← Listar, filtrar, resumen, export
 │   │   ├── rules.py       ← Banderas estructurales por reglas
 │   │   └── explainer.py   ← Plantillas de justificación (sin LLM)
 │   │

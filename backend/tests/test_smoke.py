@@ -17,12 +17,10 @@ def test_salud(cliente):
     assert respuesta.json()["status"] == "ok"
 
 
-def test_meta(cliente):
-    respuesta = cliente.get("/api/v1/meta")
+def test_salud_api(cliente):
+    respuesta = cliente.get("/api/v1/health")
     assert respuesta.status_code == 200
-    datos = respuesta.json()
-    assert "version" in datos
-    assert datos["total_validaciones"] > 0
+    assert respuesta.json()["status"] == "ok"
 
 
 def test_lista_validaciones(cliente):
@@ -76,52 +74,8 @@ def test_estado_inferencia(cliente):
     assert datos["dl"]["disponible"] is True
 
 
-def test_lista_modelos(cliente):
-    respuesta = cliente.get("/api/v1/modelos")
-    assert respuesta.status_code == 200
-    modelos = respuesta.json()["modelos"]
-    assert len(modelos) >= 2
-    nombres = {m["nombre"] for m in modelos}
-    assert "ml" in nombres
-    assert "zeroshot-roberta" in nombres
-
-
-def test_inferencia_semantica_regla_cups(cliente):
-    respuesta = cliente.post(
-        "/api/v1/inferencia/semantica",
-        json={
-            "diagnostico": "Neumonia, no especificada",
-            "procedimiento": "Radiografia de torax",
-            "cups_hc": "871111",
-            "cups_facturado": "881332",
-        },
-    )
-    assert respuesta.status_code == 200
-    datos = respuesta.json()
-    assert datos["clase_predicha"] == "CODIGO_NO_COINCIDE"
-    assert datos["semaforo"] == "ROJO"
-    assert datos["fuente"] == "regla_cups"
-    assert "justificacion" in datos
-
-
-def test_esquema_validaciones(cliente):
-    respuesta = cliente.get("/api/v1/validaciones/schema")
-    assert respuesta.status_code == 200
-    datos = respuesta.json()
-    assert datos["total_campos"] > 30
-
-
 def test_exportar_csv(cliente):
     respuesta = cliente.get("/api/v1/validaciones/export?format=csv")
     assert respuesta.status_code == 200
     assert "text/csv" in respuesta.headers["content-type"]
     assert "id_atencion" in respuesta.text
-
-
-def test_inferencia_ml(cliente):
-    respuesta = cliente.post(
-        "/api/v1/inferencia/ml",
-        json={"id_atencion": "ATN-000005"},
-    )
-    assert respuesta.status_code == 200
-    assert "alertas" in respuesta.json()

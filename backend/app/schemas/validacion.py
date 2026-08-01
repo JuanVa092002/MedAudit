@@ -105,12 +105,3 @@ class ResumenValidaciones(BaseModel):
     por_alerta: dict[str, int]
     por_severidad: dict[str, int]
     por_eps: dict[str, int]
-
-
-class ActualizacionValidacion(BaseModel):
-    """Campos que la cajera/auditor puede corregir."""
-
-    cantidad_facturada: int | None = None
-    cantidad_realizada: int | None = None
-    soporte_clinico: str | None = None
-    nota_auditor: str | None = None

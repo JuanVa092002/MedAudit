@@ -67,4 +67,3 @@ class Validacion(Base):
     )
 
     carga = relationship("Carga", back_populates="validaciones")
-    predicciones = relationship("Prediccion", back_populates="validacion", cascade="all, delete-orphan")

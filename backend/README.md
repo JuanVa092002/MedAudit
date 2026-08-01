@@ -61,10 +61,9 @@ Al arrancar, si la base está vacía, se carga automáticamente `others/data/dat
 | Necesidad | Endpoint |
 |-----------|----------|
 | KPIs dashboard | `GET /api/v1/validaciones/resumen` |
-| Tabla / filtros / detalle | `GET /api/v1/validaciones`, `/{id}` |
-| Catálogo de campos | `GET /api/v1/validaciones/schema` |
-| Corregir | `PATCH /api/v1/validaciones/{id}` |
-| Analizar | `POST /api/v1/validaciones/{id}/auditar` o `/inferencia/*` |
+| Tabla / filtros | `GET /api/v1/validaciones` |
+| Export (CSV/JSON + IA) | `GET /api/v1/validaciones/export`, `/export/completo` |
+| Estado modelos | `GET /api/v1/inferencia/status` |
 | Subir data IPS | `POST /api/v1/cargas` |
 | OpenAPI | http://localhost:8000/docs |
 
@@ -75,12 +74,12 @@ CORS abierto a `localhost:3000`, `5173`, `8080`. Pueden agrupar por `id_atencion
 | Necesidad | Endpoint / archivo |
 |-----------|-------------------|
 | Dataset completo para entrenar | `GET /api/v1/validaciones/export?format=csv` o `format=json` |
-| Dataset **etiquetado con IA** (multi-label) | `GET /api/v1/validaciones/export?format=csv&incluir_ia=true` |
+| Dataset **etiquetado con IA** (multi-label) | mismo `/export` (IA siempre activa) |
 | Labels multi-label (0/1) | `CANTIDAD_DISCORDANTE`, `NO_FACTURADO`, `SIN_SOPORTE_CLINICO`, `DIAGNOSTICO_NO_RELACIONADO`, `CODIGO_NO_COINCIDE` |
 | Resumen por fila | `alertas` (etiquetas activas separadas por ` \| ` o `CONSISTENTE`), `severidad` (la más crítica o vacía) |
 | Features tabulares + texto | todo el registro unificado (CIE-10, CUPS, cantidades, descripciones…) |
-| Codificación CUPS automática (capstone DL) | `POST /api/v1/codificacion/predecir` |
-| Contrato de predicción | `POST /api/v1/inferencia/ml` y `/dl` |
+| Codificación CUPS (TextCNN) | `app/ml/codificacion/` (usada en el enriquecimiento del export) |
+| Estado de modelos | `GET /api/v1/inferencia/status` |
 | Reemplazar dummy ML | `app/ml/adapters/dummy_ml.py` vía `PuertoModeloDl` (`app/ml/port.py`) |
 
 No hace falta pedir “campos permitidos”: exporten todo y seleccionen features en su notebook.
@@ -108,7 +107,7 @@ En Power BI / Looker: **Obtener datos → Web / CSV desde URL**.
 
 | Necesidad | Dónde |
 |-----------|-------|
-| Inventario API | `/docs`, `/api/v1/meta`, `/health` |
+| Inventario API | `/docs`, `/health` |
 | Auth (fase 2) | hooks listos; MVP sin JWT |
 
 ---
@@ -120,13 +119,14 @@ En Power BI / Looker: **Obtener datos → Web / CSV desde URL**.
 | Método | Ruta | Descripción |
 |--------|------|-------------|
 | GET | `/health` | Estado de la API |
-| GET | `/api/v1/meta` | Versión, carga activa, modelos |
+| GET | `/api/v1/health` | Estado de la API (prefijo v1) |
 
 ### Cargas (IPS → ETL automático)
 
 | Método | Ruta | Descripción |
 |--------|------|-------------|
 | POST | `/api/v1/cargas` | Subir CSV crudos (multipart) |
+| POST | `/api/v1/cargas/unificado` | Subir CSV unificado |
 | GET | `/api/v1/cargas` | Historial de cargas |
 | GET | `/api/v1/cargas/{carga_id}` | Estado de una carga |
 | GET | `/api/v1/cargas/{carga_id}/errores` | Errores legibles |
@@ -145,24 +145,14 @@ En Power BI / Looker: **Obtener datos → Web / CSV desde URL**.
 |--------|------|-------------|
 | GET | `/api/v1/validaciones` | Lista paginada, **todos** los campos del unificado |
 | GET | `/api/v1/validaciones/resumen` | KPIs (líneas, atenciones, alertas, severidad, EPS) |
-| GET | `/api/v1/validaciones/schema` | Catálogo de campos |
-| GET | `/api/v1/validaciones/export` | Dump CSV/JSON para BI y ML (`incluir_ia=true` añade etiquetas IA por fila) |
-| GET | `/api/v1/validaciones/{id}` | Detalle (`id` numérico o `id_detalle`) |
-| PATCH | `/api/v1/validaciones/{id}` | Corregir campos |
-| POST | `/api/v1/validaciones/{id}/revalidar` | Recalcular flags |
-| POST | `/api/v1/validaciones/{id}/auditar` | Auditar con ML+DL |
+| GET | `/api/v1/validaciones/export` | Dump CSV/JSON para BI y ML (IA siempre activa) |
+| GET | `/api/v1/validaciones/export/completo` | CSV de todas las cargas (o una) con IA |
 
-### Inferencia semántica y codificación
+### Inferencia
 
 | Método | Ruta | Descripción |
 |--------|------|-------------|
-| POST | `/api/v1/inferencia/ml` | Inferencia ML |
-| POST | `/api/v1/inferencia/dl` | Inferencia DL |
-| POST | `/api/v1/inferencia/semantica` | Clasificación semántica diagnóstico↔procedimiento |
-| POST | `/api/v1/inferencia` | Ambos modelos |
-| POST | `/api/v1/codificacion/predecir` | Codificación CUPS automática (TextCNN/BETO) |
-| GET | `/api/v1/inferencia/status` | Estado de modelos |
-| GET | `/api/v1/modelos` | Versiones registradas |
+| GET | `/api/v1/inferencia/status` | Estado de modelos ML/DL |
 
 Cada ítem trae la misma estructura que `others/data/datos_unificados_validaciones.csv` más:
 
@@ -186,16 +176,6 @@ Cada ítem trae la misma estructura que `others/data/datos_unificados_validacion
 
 `page_size` hasta **1000**. Para dataset completo usar `/export`.
 
-### Inferencia
-
-| Método | Ruta | Descripción |
-|--------|------|-------------|
-| POST | `/api/v1/inferencia/ml` | Inferencia ML |
-| POST | `/api/v1/inferencia/dl` | Inferencia DL |
-| POST | `/api/v1/inferencia` | Ambos modelos |
-| GET | `/api/v1/inferencia/status` | Estado de modelos |
-| GET | `/api/v1/modelos` | Versiones registradas |
-
 ---
 
 ## Ejemplos
@@ -203,17 +183,17 @@ Cada ítem trae la misma estructura que `others/data/datos_unificados_validacion
 ### Export BI / ML
 
 ```bash
-# CSV (Power BI, Looker, Excel, pandas)
+# CSV (Power BI, Looker, Excel, pandas) — IA siempre activa
 curl -o validaciones.csv "http://localhost:8000/api/v1/validaciones/export?format=csv"
 
 # JSON completo
 curl -o validaciones.json "http://localhost:8000/api/v1/validaciones/export?format=json"
 
-# CSV etiquetado con IA (multi-label por fila + justificación + acción)
-curl -o validaciones_con_ia.csv "http://localhost:8000/api/v1/validaciones/export?format=csv&incluir_ia=true"
+# CSV de todas las cargas
+curl -o validaciones_completas_ia.csv "http://localhost:8000/api/v1/validaciones/export/completo"
 ```
 
-Con `incluir_ia=true` cada fila se enriquece con (ver `STRUCTURE.md` y `app/ml/README.md`):
+Cada fila se enriquece con (ver `STRUCTURE.md` y `app/ml/README.md`):
 
 - (**Mayúsculas, 0/1**) `DIAGNOSTICO_NO_RELACIONADO`, `CODIGO_NO_COINCIDE` — capa de conocimiento CIE-10/CUPS
 - `VALIDADO` se reCalcula a 0 si **cualquiera** de las 5 binarias está activa
@@ -222,8 +202,8 @@ Con `incluir_ia=true` cada fila se enriquece con (ver `STRUCTURE.md` y `app/ml/R
 - `justificacion` — descripción de las inconsistencias activas (sin afirmación clínica absoluta)
 - `accion_recomendada` — acción recomendada por inconsistencia activa
 
-El enriquecimiento usa la **capa de conocimiento determinística** (`app/ml/knowledge.py`) y
-un compositor de texto, por lo que no carga el RoBERTa en este flujo (masivo y rápido).
+El enriquecimiento usa la **capa de conocimiento determinística** (`app/ml/knowledge.py`),
+TextCNN de codificación y un compositor de texto (sin cargar RoBERTa en este flujo).
 
 ### Subir data IPS (prueba de ETL)
 
@@ -240,28 +220,19 @@ curl -X POST http://localhost:8000/api/v1/cargas \
 
 El ETL convierte esa carga al mismo formato que `others/data/datos_unificados_validaciones.csv`.
 
-### Inferencia
+### Estado de modelos
 
 ```bash
-curl -X POST http://localhost:8000/api/v1/inferencia/ml \
-  -H "Content-Type: application/json" \
-  -d '{"id_atencion": "ATN-000005"}'
+curl http://localhost:8000/api/v1/inferencia/status
 ```
 
 ## Integración ML/DL
 
 Los adapters DL implementan `PuertoModeloDl` (`app/ml/port.py`) y se registran en
-`app/ml/registry.py`:
+`app/ml/registry.py` (visibles en `GET /inferencia/status`).
 
-- `app/ml/adapters/dummy_ml.py` → modelo ML de prueba (reemplazar por el real)
-- adapters DL RoBERTa/BETO/DistilBERT/BERT → ya conectados al endpoint `/inferencia/dl`
-
-La **inferencia semántica** (diagnóstico↔procedimiento) vive en `app/ml/zeroshot_classifier.py`
-+ `app/ml/knowledge.py` (capa de conocimiento determinística) y se expone en
-`/inferencia/semantica` y `/validaciones/{id}/auditar`.
-
-La **codificación CUPS automática** (capstone DL, TextCNN vs BETO) vive en
-`app/ml/codificacion/` y se expone en `POST /codificacion/predecir`.
+La **capa de conocimiento** y la **codificación CUPS (TextCNN)** se usan en el
+enriquecimiento del export (`enriquecer_registros_con_ia`).
 
 Ver también: [`app/ml/README.md`](app/ml/README.md).
 
