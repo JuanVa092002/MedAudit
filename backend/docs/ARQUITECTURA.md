@@ -86,14 +86,12 @@ Regla: **la lógica de negocio no vive en los endpoints**. Los routers solo dele
 
 | Actor | Endpoints principales |
 |-------|----------------------|
-| Frontend dashboard | `GET /validaciones/resumen`, `GET /validaciones` |
-| Frontend detalle | `GET /validaciones/{id}`, `PATCH /validaciones/{id}` |
-| Frontend upload | `POST /cargas`, `GET /cargas/{id}` |
-| Frontend auditoría IA | `POST /validaciones/{id}/auditar` |
+| Frontend dashboard | `GET /validaciones/resumen`, `GET /validaciones`, `GET /inferencia/status` |
+| Frontend upload | `POST /cargas`, `POST /cargas/unificado`, `GET /cargas/{id}` |
+| Frontend export IA | `GET /validaciones/export`, `/export/completo` |
 | ML entrenamiento | `GET /validaciones/export?format=csv` |
-| ML inferencia | `POST /inferencia/ml`, `POST /inferencia/dl` |
 | BI | `GET /validaciones/export?format=csv` |
-| Monitoreo | `GET /health`, `GET /api/v1/meta` |
+| Monitoreo | `GET /health` |
 
 Contrato completo e interactivo → http://localhost:8000/docs
 
@@ -111,7 +109,7 @@ El mockup de Frontend puede mostrar por **atención**; la API devuelve por **lí
 
 | Ruta | Qué guarda |
 |------|------------|
-| `storage/auditoria.db` | Cargas, validaciones, predicciones |
+| `storage/auditoria.db` | Cargas, validaciones |
 | `storage/uploads/{carga_id}/` | CSV crudos subidos |
 
 En producción (Render) el filesystem es efímero → migrar a Postgres u otro almacenamiento persistente.
@@ -125,10 +123,11 @@ PuertoModeloDl (app/ml/port.py)
    adapters/ (RoBERTa, BETO, DistilBERT, BERT español, dummy_ml)
         ▲
         │ usa (registry + service)
-   service.py  →  inferir_validacion() / inferir_semantica()
+   service.py  →  enriquecer_registros_con_ia() / status()
         ▲
         │ expone
-   api/v1/inferencia.py  →  NO cambiar rutas al integrar modelo
+   api/v1/inferencia.py  →  GET /status
+   api/v1/validaciones.py → export con IA
 ```
 
 ### Enriquecimiento IA del export
@@ -147,4 +146,4 @@ en este flujo, que es masivo). El compositor de justificación/acción
 mapea capítulos CIE-10 y grupos CUPS a familias clínicas y emite `RELACIONADO` /
 `NO_RELACIONADO` / `SIN_EVIDENCIA`. Es la fuente de `DIAGNOSTICO_NO_RELACIONADO` en el
 enriquecimiento del export; el RoBERTa (coseno) queda solo como evidencia informativa en el
-endpoint ad-hoc `/inferencia/semantica`.
+evidencia coseno del clasificador Zero-Shot (scripts/evaluación).

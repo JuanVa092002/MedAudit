@@ -42,7 +42,7 @@ Registro de decisiones para que el equipo no tenga que adivinar el *por qué*.
 | Capa de conocimiento CIE-10/CUPS determinística (`knowledge.py`) | Decisiones audtables sin DL; el coseno RoBERTa queda solo como evidencia informativa |
 | Codificación CUPS automática (TextCNN + BETO) | Tarea DL del capstone; compara CNN con transfer learning vs transformer fine-tuned |
 | Inferencia por `id_validacion`, `id_detalle` o `id_atencion` | Flexibilidad según pantalla (línea vs atención completa) |
-| Guardar predicciones en tabla `predicciones` | Trazabilidad y métricas futuras |
+| Sin tabla `predicciones` en el MVP | La UI no consulta historial de inferencia; el valor IA va en el export |
 
 ## Export con IA (multi-label)
 

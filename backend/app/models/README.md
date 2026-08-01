@@ -6,4 +6,3 @@ Tablas SQLAlchemy → SQLite en `storage/auditoria.db`.
 |-------|---------|-------------|
 | `cargas` | `carga.py` | Historial de subidas IPS y estado ETL |
 | `validaciones` | `validacion.py` | Dataset unificado por línea |
-| `predicciones` | `prediccion.py` | Resultados de inferencia ML/DL |

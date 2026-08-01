@@ -8,7 +8,7 @@ solo consume adapters DL registrados + una capa de conocimiento determinística.
 | Archivo | Rol |
 |---------|-----|
 | `port.py` | Contrato `PuertoModeloDl` que implementan los adapters DL |
-| `service.py` | Orquestación: `inferir_validacion`, `inferir_semantica` y **enriquecimiento IA del export** (`enriquecer_registros_con_ia`) |
+| `service.py` | **Enriquecimiento IA del export** (`enriquecer_registros_con_ia`) + `status()` |
 | `registry.py` | Registro de adapters DL disponibles |
 | `knowledge.py` | **Capa de conocimiento CIE-10/CUPS** determinística (relación diagnóstico↔procedimiento) |
 | `zeroshot_classifier.py` | Clasificador semántico: regla CUPS → capa de conocimiento → evidencia de coseno (RoBERTa biomédico) |
@@ -18,19 +18,9 @@ solo consume adapters DL registrados + una capa de conocimiento determinística.
 | `metrics/` | Métricas de clasificación (binaria y multiclase) |
 | `scripts/` | `descargar_modelo`, `evaluar_modelos`, `verificar_setup`, `setup_equipo` |
 
-## Inferencia por validación (endpoints `/inferencia/*` y `/validaciones/{id}/auditar`)
+## Estado de modelos (`GET /inferencia/status`)
 
-```python
-{
-    "resultado": "CON_INCONSISTENCIAS" | "SIN_INCONSISTENCIAS",
-    "resumen": "texto corto para la UI",
-    "alertas": [...],
-    "modelo_usado": "nombre-version",
-}
-```
-
-Implementar el contrato `PuertoModeloDl` en `adapters/` y registrarlo en `registry.py` **sin
-cambiar rutas** de `app/api/v1/inferencia.py`.
+Reporta disponibilidad de ML dummy y del adapter DL preferido del registry.
 
 ## Enriquecimiento IA del export (`/validaciones/export`)
 
@@ -53,8 +43,7 @@ El enriquecimiento IA se aplica **siempre** a cada export (CSV y JSON).
 La capa de IA **no carga el RoBERTa** en este flujo: usa `knowledge.evaluar_relacion`
 (determinística), la TextCNN de codificación (carga perezosa y cacheada) y
 `_componer_auditoria_multilabel` (composición de texto), lo que hace el export masivo
-rápido. El RoBERTa solo se carga vía el clasificador Zero-Shot del endpoint ad-hoc
-`/inferencia/semantica`.
+rápido.
 
 Lo trigacional de alertas/severidad (en `app/api/v1/validaciones.py`):
 
@@ -74,7 +63,7 @@ uv run python -m app.ml.codificacion.entrenar --tarea codigo_cups --split-por-te
 
 - Artefactos: `models/codificacion/<tarea>/{textcnn,bert}/`
 - Reportes: `results/eval_codificacion_*.json`
-- API: `POST /api/v1/codificacion/predecir`
+- Uso en producto: verificación `CODIGO_NO_COINCIDE` en el export (via `ServicioCodificacion`)
 - **Honestidad**: el dataset es sintético (18 descripciones únicas); el split estándar
   mide memorización, `--split-por-texto` mide generalización real.
 

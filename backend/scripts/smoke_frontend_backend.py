@@ -115,9 +115,7 @@ def main() -> int:
     # Home
     check("GET /health", "GET", f"{BASE}/health")
     check("GET /api/v1/health", "GET", f"{API}/health")
-    check("GET /api/v1/meta", "GET", f"{API}/meta")
     check("GET /api/v1/inferencia/status", "GET", f"{API}/inferencia/status")
-    check("GET /api/v1/modelos", "GET", f"{API}/modelos")
 
     # Cargas
     _, body = check("GET /api/v1/cargas", "GET", f"{API}/cargas")
@@ -137,78 +135,22 @@ def main() -> int:
             f"{API}/validaciones/resumen?carga_id={carga_id}",
         )
 
-    _, body = check(
+    check(
         "GET /api/v1/validaciones (page)",
         "GET",
         f"{API}/validaciones?page=1&page_size=5",
     )
-    validacion_id = None
-    if body:
-        items = json.loads(body).get("items") or []
-        if items:
-            validacion_id = items[0]["id"]
-            check(
-                "GET /api/v1/validaciones/{id}",
-                "GET",
-                f"{API}/validaciones/{validacion_id}",
-            )
-
-    check("GET /api/v1/validaciones/schema", "GET", f"{API}/validaciones/schema")
     check(
         "GET /api/v1/validaciones/export?format=csv",
         "GET",
         f"{API}/validaciones/export?format=csv",
         timeout=180,
     )
-
-    # Acciones de resultado
-    if validacion_id:
-        check(
-            "POST /api/v1/validaciones/{id}/auditar",
-            "POST",
-            f"{API}/validaciones/{validacion_id}/auditar",
-            data=b"{}",
-            headers={"Content-Type": "application/json"},
-            timeout=180,
-        )
-        check(
-            "POST /api/v1/validaciones/{id}/revalidar",
-            "POST",
-            f"{API}/validaciones/{validacion_id}/revalidar",
-            data=b"{}",
-            headers={"Content-Type": "application/json"},
-        )
-        patch = json.dumps({"nota_auditor": "smoke-test-frontend"}).encode()
-        check(
-            "PATCH /api/v1/validaciones/{id}",
-            "PATCH",
-            f"{API}/validaciones/{validacion_id}",
-            data=patch,
-            headers={"Content-Type": "application/json"},
-        )
-        payload = json.dumps({"id_validacion": validacion_id}).encode()
-        check(
-            "POST /api/v1/inferencia",
-            "POST",
-            f"{API}/inferencia",
-            data=payload,
-            headers={"Content-Type": "application/json"},
-            timeout=180,
-            ok={200, 404, 503},
-        )
-
-    # Codificación (503 válido si no hay artefactos)
-    payload = json.dumps(
-        {"descripcion": "Consulta de medicina general", "modelo": "bert"}
-    ).encode()
     check(
-        "POST /api/v1/codificacion/predecir",
-        "POST",
-        f"{API}/codificacion/predecir",
-        data=payload,
-        headers={"Content-Type": "application/json"},
-        ok={200, 503},
-        timeout=120,
+        "GET /api/v1/validaciones/export/completo",
+        "GET",
+        f"{API}/validaciones/export/completo",
+        timeout=180,
     )
 
     # Upload unificado
