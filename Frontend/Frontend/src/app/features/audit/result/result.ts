@@ -1,9 +1,11 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 
 import { AuditResultSummary } from '@/app/models/audit-result';
 import { RegistroValidacion } from '@/app/models/api/validacion';
+import { formatViewerDateTime } from '@/app/core/utils/date-time';
+import { formatMoney } from '@/app/core/utils/money';
 import { AuditState } from '@core/services/audit-state';
 import { ValidacionesApi } from '@core/services/validaciones-api';
 
@@ -20,7 +22,7 @@ interface AlertaDetalle {
   templateUrl: './result.html',
   styleUrl: './result.scss'
 })
-export class Result implements OnInit {
+export class Result implements OnInit, OnDestroy {
 
   private readonly router = inject(Router);
   private readonly auditState = inject(AuditState);
@@ -35,16 +37,16 @@ export class Result implements OnInit {
   totalPages = 1;
 
   readonly alertasDisponibles = [
-    'NO_FACTURADO',
-    'SIN_SOPORTE_CLINICO',
-    'CANTIDAD_DISCORDANTE',
-    'CODIGO_NO_COINCIDE',
-    'DIAGNOSTICO_NO_RELACIONADO',
-    'CONSISTENTE',
-    'INCONSISTENTE',
+    { valor: '', etiqueta: 'Todas', severidad: '' },
+    { valor: 'NO_FACTURADO', etiqueta: 'No facturado', severidad: 'ALTA' },
+    { valor: 'SIN_SOPORTE_CLINICO', etiqueta: 'Sin soporte clínico', severidad: 'ALTA' },
+    { valor: 'CANTIDAD_DISCORDANTE', etiqueta: 'Cantidad discordante', severidad: 'MEDIA' },
+    { valor: 'DIAGNOSTICO_NO_RELACIONADO', etiqueta: 'Diagnóstico no relacionado', severidad: 'MEDIA' },
+    { valor: 'CODIGO_NO_COINCIDE', etiqueta: 'Código no coincide', severidad: 'ALTA' },
+    { valor: 'CONSISTENTE', etiqueta: 'Consistente', severidad: 'NINGUNA' },
+    { valor: 'INCONSISTENTE', etiqueta: 'Inconsistente', severidad: 'MEDIA' },
   ];
-  alertasSeleccionadas: string[] = [];
-  filtroSeveridad = '';
+  alertaSeleccionada = '';
 
   loadingValidaciones = false;
   exportando = false;
@@ -62,22 +64,52 @@ export class Result implements OnInit {
       return;
     }
 
+    this.cargarConteosIa();
     this.cargarValidaciones();
   }
 
-  toggleAlerta(etiqueta: string): void {
-    const idx = this.alertasSeleccionadas.indexOf(etiqueta);
-    if (idx >= 0) {
-      this.alertasSeleccionadas = this.alertasSeleccionadas.filter((a) => a !== etiqueta);
-    } else {
-      this.alertasSeleccionadas = [...this.alertasSeleccionadas, etiqueta];
+  /**
+   * Los conteos de CODIGO_NO_COINCIDE y DIAGNOSTICO_NO_RELACIONADO no vienen
+   * en el resumen del backend (los calcula el servicio de ML, no la BD).
+   * Se obtienen del endpoint de export con incluir_ia=true y se rellenan
+   * en el result para que los cards muestren números reales.
+   */
+  private cargarConteosIa(): void {
+    if (!this.result?.auditId) {
+      return;
     }
+    this.validacionesApi.listarConIa(this.result.auditId).subscribe({
+      next: (items) => {
+        if (!this.result) {
+          return;
+        }
+        const codigoNoCoincide = items.filter(
+          (it) => Number(it.CODIGO_NO_COINCIDE) === 1
+        ).length;
+        const diagnosticoNoRelacionado = items.filter(
+          (it) => Number(it.DIAGNOSTICO_NO_RELACIONADO) === 1
+        ).length;
+        this.result = {
+          ...this.result,
+          codigoNoCoincide,
+          diagnosticoNoRelacionado,
+        };
+      },
+    });
+  }
+
+  setAlerta(valor: string): void {
+    this.alertaSeleccionada = valor;
     this.aplicarFiltros();
   }
 
-  limpiarAlertas(): void {
-    this.alertasSeleccionadas = [];
+  limpiarFiltros(): void {
+    this.alertaSeleccionada = '';
     this.aplicarFiltros();
+  }
+
+  get hayFiltrosActivos(): boolean {
+    return this.alertaSeleccionada !== '';
   }
 
   cargarValidaciones(): void {
@@ -88,13 +120,33 @@ export class Result implements OnInit {
     this.loadingValidaciones = true;
     this.errorValidaciones = null;
 
+    const alerta = this.alertaSeleccionada;
+    const esAlertaIa = alerta === 'CODIGO_NO_COINCIDE' || alerta === 'DIAGNOSTICO_NO_RELACIONADO';
+
+    if (esAlertaIa) {
+      this.validacionesApi.listarConIa(this.result.auditId).subscribe({
+        next: (todos) => {
+          const filtrados = todos.filter((item) => this.coincideConAlerta(item, alerta));
+          this.totalValidaciones = filtrados.length;
+          this.totalPages = Math.max(1, Math.ceil(filtrados.length / this.pageSize));
+          const inicio = (this.page - 1) * this.pageSize;
+          this.validaciones = filtrados.slice(inicio, inicio + this.pageSize);
+          this.loadingValidaciones = false;
+        },
+        error: () => {
+          this.errorValidaciones = 'No se pudieron cargar las validaciones.';
+          this.loadingValidaciones = false;
+        },
+      });
+      return;
+    }
+
     this.validacionesApi
       .listar({
         carga_id: this.result.auditId,
         page: this.page,
         page_size: this.pageSize,
-        alerta: this.alertasSeleccionadas.join(',') || undefined,
-        severidad: this.filtroSeveridad || undefined,
+        alerta: alerta || undefined,
       })
       .subscribe({
         next: (respuesta) => {
@@ -111,9 +163,21 @@ export class Result implements OnInit {
       });
   }
 
-  onFiltroSeveridadChange(valor: string): void {
-    this.filtroSeveridad = valor;
-    this.aplicarFiltros();
+  private coincideConAlerta(item: RegistroValidacion, alerta: string): boolean {
+    switch (alerta) {
+      case 'CODIGO_NO_COINCIDE':
+        return this.tieneCodigoNoCoincide(item);
+      case 'DIAGNOSTICO_NO_RELACIONADO':
+        return Number(item.DIAGNOSTICO_NO_RELACIONADO) === 1;
+      default:
+        return true;
+    }
+  }
+
+  private tieneCodigoNoCoincide(item: RegistroValidacion): boolean {
+    const a = (item.codigo_cups || '').trim().toUpperCase();
+    const b = (item.codigo_cups_facturado || '').trim().toUpperCase();
+    return Boolean(a) && Boolean(b) && a !== b;
   }
 
   aplicarFiltros(): void {
@@ -149,8 +213,7 @@ export class Result implements OnInit {
         : this.validacionesApi.exportar({
             carga_id: this.result.auditId,
             format,
-            alerta: this.alertasSeleccionadas.join(',') || undefined,
-            severidad: this.filtroSeveridad || undefined,
+            alerta: this.alertaSeleccionada || undefined,
           });
 
     descarga$.subscribe({
@@ -207,13 +270,21 @@ export class Result implements OnInit {
     }
 
     this.modalAbierto = true;
+    document.addEventListener('keydown', this.onEscapeKey);
   }
 
   cerrarDetalle(): void {
     this.modalAbierto = false;
     this.modalItem = null;
     this.modalDetalle = [];
+    document.removeEventListener('keydown', this.onEscapeKey);
   }
+
+  private readonly onEscapeKey = (event: KeyboardEvent): void => {
+    if (event.key === 'Escape' && this.modalAbierto) {
+      this.cerrarDetalle();
+    }
+  };
 
   formatNumber(value: number | null | undefined): string {
     if (value === null || value === undefined) {
@@ -222,15 +293,10 @@ export class Result implements OnInit {
     return new Intl.NumberFormat('es-CO').format(value);
   }
 
-  formatMoney(value: number | null | undefined): string {
-    if (value === null || value === undefined) {
-      return '—';
-    }
-    return new Intl.NumberFormat('es-CO', {
-      style: 'currency',
-      currency: 'COP',
-      maximumFractionDigits: 0,
-    }).format(value);
+  formatMoney = formatMoney;
+
+  formatFecha(value: string | null | undefined): string {
+    return formatViewerDateTime(value);
   }
 
   goToAnalytics(): void {
@@ -244,5 +310,9 @@ export class Result implements OnInit {
   newAudit(): void {
     this.auditState.clear();
     this.router.navigate(['/audit/new']);
+  }
+
+  ngOnDestroy(): void {
+    document.removeEventListener('keydown', this.onEscapeKey);
   }
 }

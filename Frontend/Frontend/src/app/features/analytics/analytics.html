@@ -1,130 +1,16 @@
 <section class="analytics">
 
-  @if (error) {
-    <p class="analytics-error">{{ error }}</p>
-  }
-
-  @if (resumen) {
-    <section class="analytics-kpis">
-      <article>
-        <span>Registros</span>
-        <strong>{{ formatNumber(resumen.total_registros) }}</strong>
-      </article>
-      <article>
-        <span>Inconsistencias</span>
-        <strong>{{ formatNumber(resumen.total_inconsistencias) }}</strong>
-      </article>
-      <article>
-        <span>Atenciones con alerta</span>
-        <strong>{{ formatNumber(resumen.total_atenciones_con_alerta) }}</strong>
-      </article>
-      <article>
-        <span>% validado</span>
-        <strong>{{ formatPercent(resumen.pct_validado) }}</strong>
-      </article>
-      <article>
-        <span>Impacto potencial</span>
-        <strong>$ {{ formatNumber(resumen.valor_inconsistencias) }}</strong>
-      </article>
-      <article>
-        <span>Carga activa</span>
-        <strong>{{ resumen.carga_activa ?? '—' }}</strong>
-      </article>
-    </section>
-
-    <section class="breakdown-grid">
-
-      <article class="breakdown-card">
-        <h2>Por bandera</h2>
-        @for (item of porFlag; track item.label) {
-          <div class="breakdown-row">
-            <div class="breakdown-row__meta">
-              <span>{{ item.label }}</span>
-              <strong>{{ formatNumber(item.value) }}</strong>
-            </div>
-            <div class="breakdown-bar">
-              <i [style.width]="barWidth(item.value, porFlag)"></i>
-            </div>
-          </div>
-        }
-      </article>
-
-      <article class="breakdown-card">
-        <h2>Por alerta</h2>
-        @for (item of porAlerta; track item.label) {
-          <div class="breakdown-row">
-            <div class="breakdown-row__meta">
-              <span>{{ item.label }}</span>
-              <strong>{{ formatNumber(item.value) }}</strong>
-            </div>
-            <div class="breakdown-bar">
-              <i [style.width]="barWidth(item.value, porAlerta)"></i>
-            </div>
-          </div>
-        }
-      </article>
-
-      <article class="breakdown-card">
-        <h2>Por severidad</h2>
-        @for (item of porSeveridad; track item.label) {
-          <div class="breakdown-row">
-            <div class="breakdown-row__meta">
-              <span>{{ item.label }}</span>
-              <strong>{{ formatNumber(item.value) }}</strong>
-            </div>
-            <div class="breakdown-bar">
-              <i [style.width]="barWidth(item.value, porSeveridad)"></i>
-            </div>
-          </div>
-        }
-      </article>
-
-      <article class="breakdown-card">
-        <h2>Por estado</h2>
-        @for (item of porEstado; track item.label) {
-          <div class="breakdown-row">
-            <div class="breakdown-row__meta">
-              <span>{{ item.label }}</span>
-              <strong>{{ formatNumber(item.value) }}</strong>
-            </div>
-            <div class="breakdown-bar">
-              <i [style.width]="barWidth(item.value, porEstado)"></i>
-            </div>
-          </div>
-        }
-      </article>
-
-      <article class="breakdown-card breakdown-card--wide">
-        <h2>Por EPS</h2>
-        @for (item of porEps; track item.label) {
-          <div class="breakdown-row">
-            <div class="breakdown-row__meta">
-              <span>{{ item.label }}</span>
-              <strong>{{ formatNumber(item.value) }}</strong>
-            </div>
-            <div class="breakdown-bar">
-              <i [style.width]="barWidth(item.value, porEps)"></i>
-            </div>
-          </div>
-        }
-      </article>
-
-    </section>
-  }
-
   <section class="dashboard-container">
-
     <div class="dashboard-frame">
-
       <iframe
         src="https://datastudio.google.com/embed/reporting/f6b95387-ba60-4a29-848f-7ff418b891a8/page/6zXD"
         title="Dashboard de auditoría clínica"
         allowfullscreen
-        loading="lazy">
+        loading="lazy"
+        scrolling="no"
+      >
       </iframe>
-
     </div>
-
   </section>
 
 </section>

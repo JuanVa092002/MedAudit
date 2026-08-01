@@ -50,7 +50,7 @@
     <div class="meta-item">
       <span>FECHA</span>
       <strong>
-        {{ result?.createdAt ?? '—' }}
+        {{ formatFecha(result?.createdAt) }}
       </strong>
     </div>
 
@@ -87,11 +87,11 @@
         </span>
 
         <strong>
-          {{ result?.totalRecords ?? '—' }}
+          {{ formatNumber(result?.totalRecords) }}
         </strong>
 
         <span class="metric-card__description">
-          Total de registros procesados
+          Total procesados
         </span>
 
       </article>
@@ -104,11 +104,11 @@
         </span>
 
         <strong>
-          {{ result?.consistentRecords ?? '—' }}
+          {{ formatNumber(result?.consistentRecords) }}
         </strong>
 
         <span class="metric-card__description">
-          Registros sin inconsistencias
+          Sin inconsistencias
         </span>
 
       </article>
@@ -121,24 +121,24 @@
         </span>
 
         <strong>
-          {{ result?.inconsistentRecords ?? '—' }}
+          {{ formatNumber(result?.inconsistentRecords) }}
         </strong>
 
         <span class="metric-card__description">
-          Registros con hallazgos
+          Con hallazgos
         </span>
 
       </article>
 
 
-      <article class="metric-card metric-card--warning">
+      <article class="metric-card metric-card--warning metric-card--money">
 
         <span class="metric-card__label">
           Impacto potencial
         </span>
 
         <strong>
-          {{ result?.potentialLeakage ?? '—' }}
+          {{ formatMoney(result?.potentialLeakage) }}
         </strong>
 
         <span class="metric-card__description">
@@ -187,7 +187,7 @@
           </span>
 
           <strong>
-            {{ result?.cantidadDiscordante ?? '—' }}
+            {{ formatNumber(result?.cantidadDiscordante) }}
           </strong>
 
           <p>
@@ -210,7 +210,7 @@
           </span>
 
           <strong>
-            {{ result?.noFacturado ?? '—' }}
+            {{ formatNumber(result?.noFacturado) }}
           </strong>
 
           <p>
@@ -233,7 +233,7 @@
           </span>
 
           <strong>
-            {{ result?.sinSoporteClinico ?? '—' }}
+            {{ formatNumber(result?.sinSoporteClinico) }}
           </strong>
 
           <p>
@@ -256,7 +256,7 @@
           </span>
 
           <strong>
-            {{ result?.codigoNoCoincide ?? '—' }}
+            {{ formatNumber(result?.codigoNoCoincide) }}
           </strong>
 
           <p>
@@ -279,7 +279,7 @@
           </span>
 
           <strong>
-            {{ result?.diagnosticoNoRelacionado ?? '—' }}
+            {{ formatNumber(result?.diagnosticoNoRelacionado) }}
           </strong>
 
           <p>
@@ -302,7 +302,7 @@
           </span>
 
           <strong>
-            {{ result?.validatedRecords ?? '—' }}
+            {{ formatNumber(result?.validatedRecords) }}
           </strong>
 
           <p>
@@ -332,7 +332,7 @@
 
         <p>
           Registros ya auditados con reglas e IA al procesar la carga.
-          Usa filtros y exportación para revisar hallazgos.
+          Haz clic en una fila para ver el detalle. Usa filtros y exportación para revisar hallazgos.
         </p>
       </div>
 
@@ -343,7 +343,7 @@
           [disabled]="exportando"
           (click)="exportar('csv')"
         >
-          Exportar CSV + IA
+          Exportar CSV
         </button>
         <button
           type="button"
@@ -357,39 +357,36 @@
 
     </div>
 
-    <div class="filters-bar filters-bar--multi">
-      <div class="filters-alertas">
-        <span class="filters-label">Alertas:</span>
-        @for (alerta of alertasDisponibles; track alerta) {
-          <label class="check-pill">
-            <input
-              type="checkbox"
-              [checked]="alertasSeleccionadas.includes(alerta)"
-              (change)="toggleAlerta(alerta)"
-            />
-            <span>{{ alerta }}</span>
-          </label>
-        }
-        @if (alertasSeleccionadas.length > 0) {
-          <button
-            type="button"
-            class="button button--ghost button--sm"
-            (click)="limpiarAlertas()"
-          >
-            Limpiar
-          </button>
-        }
+    <div class="filters-bar">
+      <div class="filter-group">
+        <span class="filter-label">Alerta</span>
+        <div class="segmented" role="tablist" aria-label="Filtrar por alerta">
+          @for (alerta of alertasDisponibles; track alerta.valor) {
+            <button
+              type="button"
+              role="tab"
+              [attr.aria-selected]="alertaSeleccionada === alerta.valor"
+              [class.active]="alertaSeleccionada === alerta.valor"
+              [class.seg--alta]="alerta.severidad === 'ALTA'"
+              [class.seg--media]="alerta.severidad === 'MEDIA'"
+              [class.seg--ok]="alerta.severidad === 'NINGUNA'"
+              (click)="setAlerta(alerta.valor)"
+            >
+              {{ alerta.etiqueta }}
+            </button>
+          }
+        </div>
       </div>
 
-      <select
-        [ngModel]="filtroSeveridad"
-        (ngModelChange)="onFiltroSeveridadChange($event)"
-      >
-        <option value="">Todas las severidades</option>
-        <option value="ALTA">ALTA</option>
-        <option value="MEDIA">MEDIA</option>
-        <option value="NINGUNA">NINGUNA</option>
-      </select>
+      @if (hayFiltrosActivos) {
+        <button
+          type="button"
+          class="button button--ghost button--sm"
+          (click)="limpiarFiltros()"
+        >
+          Limpiar
+        </button>
+      }
     </div>
 
     @if (errorValidaciones) {
@@ -412,15 +409,27 @@
               <th>CUPS</th>
               <th>Estado</th>
               <th>Valor</th>
-              <th></th>
+              <th class="col-action">
+                <span class="sr-only">Acción</span>
+              </th>
             </tr>
           </thead>
           <tbody>
             @for (item of validaciones; track item.id) {
-              <tr>
+              <tr
+                class="records-row"
+                tabindex="0"
+                role="button"
+                [attr.aria-label]="'Ver detalle del registro ' + item.id"
+                (click)="abrirDetalle(item)"
+                (keydown.enter)="abrirDetalle(item)"
+                (keydown.space)="$event.preventDefault(); abrirDetalle(item)"
+              >
                 <td>{{ item.id }}</td>
                 <td>{{ item.id_atencion }}</td>
-                <td>{{ textoAlerta(item) }}</td>
+                <td>
+                  <span class="alerta-cell">{{ textoAlerta(item) }}</span>
+                </td>
                 <td>
                   <span
                     class="severity-pill"
@@ -434,13 +443,18 @@
                 <td>{{ item.estado_conciliacion }}</td>
                 <td>{{ formatMoney(item.valor_total) }}</td>
                 <td class="row-actions">
-                  <button
-                    type="button"
-                    class="button button--ghost button--sm"
-                    (click)="abrirDetalle(item)"
-                  >
-                    Ver detalle
-                  </button>
+                  <span class="row-detail-affordance" aria-hidden="true">
+                    Detalle
+                    <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+                      <path
+                        d="M6 3.5L10.5 8L6 12.5"
+                        stroke="currentColor"
+                        stroke-width="1.6"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      />
+                    </svg>
+                  </span>
                 </td>
               </tr>
             }
@@ -478,19 +492,33 @@
 
   @if (modalAbierto) {
     <div class="modal-backdrop" (click)="cerrarDetalle()"></div>
-    <article class="modal-card" role="dialog" aria-modal="true">
+    <article
+      class="modal-card"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="modal-detalle-title"
+    >
       <header class="modal-card__header">
         <div>
           <span class="eyebrow">DETALLE DE AUDITORÍA</span>
-          <h3>Registro #{{ modalItem?.id }} · Atención {{ modalItem?.id_atencion }}</h3>
+          <h3 id="modal-detalle-title">
+            Registro #{{ modalItem?.id }} · Atención {{ modalItem?.id_atencion }}
+          </h3>
         </div>
         <button
           type="button"
-          class="button button--ghost button--sm"
+          class="modal-close"
           (click)="cerrarDetalle()"
-          aria-label="Cerrar"
+          aria-label="Cerrar detalle"
         >
-          ✕
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path
+              d="M4 4L12 12M12 4L4 12"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linecap="round"
+            />
+          </svg>
         </button>
       </header>
 
@@ -524,11 +552,11 @@
                   <span class="alerta-tag">{{ detalle.etiqueta }}</span>
                 </div>
                 <p class="alerta-item__justificacion">
-                  <strong>Justificación:</strong>
+                  <strong>Justificación</strong>
                   {{ detalle.justificacion || 'Sin justificación disponible.' }}
                 </p>
                 <p class="alerta-item__accion">
-                  <strong>Acción recomendada:</strong>
+                  <strong>Acción recomendada</strong>
                   {{ detalle.accion || 'Sin acción recomendada.' }}
                 </p>
               </li>
