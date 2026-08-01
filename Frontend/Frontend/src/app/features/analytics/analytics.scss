@@ -3,47 +3,36 @@
 }
 
 .analytics {
-  --dashboard-width: 1600;
-  --dashboard-height: 2700;
-
-  max-width: calc(var(--dashboard-width) * 1px);
+  max-width: 1600px;
   margin: 0 auto;
   padding: 0 0 24px;
 }
 
 .dashboard-container {
-  container-type: inline-size;
-  container-name: dashboard;
   width: 100%;
 }
 
-/*
-  Viewport nativo del reporte (1600×2700) + scale al ancho del contenedor.
-
-  - Looker siempre renderiza a 1600×2700 → sin scroll interno.
-  - Se adapta visualmente a cualquier pantalla.
-  - El wrapper usa el alto ya escalado → scroll en el navegador.
-*/
-.dashboard-scaler {
+.dashboard-frame {
   width: 100%;
-  height: calc(var(--dashboard-height) * 100cqw / var(--dashboard-width));
-  overflow: hidden;
   border-radius: 16px;
+  overflow: hidden;
   border: 1px solid rgba(24, 34, 48, 0.08);
   background: #fff;
   box-shadow: 0 1px 2px rgba(15, 35, 34, 0.04);
 }
 
-.dashboard-frame {
-  width: calc(var(--dashboard-width) * 1px);
-  height: calc(var(--dashboard-height) * 1px);
-  transform: scale(calc(100cqw / var(--dashboard-width)));
-  transform-origin: top left;
-}
-
+/* Altura generosa para que Looker/Data Studio no necesite scroll interno;
+   el scroll queda en la página del shell. */
 .dashboard-frame iframe {
   display: block;
   width: 100%;
-  height: 100%;
+  height: 2700px;
   border: 0;
+  overflow: hidden;
+}
+
+@media (max-width: 900px) {
+  .dashboard-frame iframe {
+    height: 2600px;
+  }
 }
