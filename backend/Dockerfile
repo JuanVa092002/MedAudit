@@ -16,13 +16,14 @@ ENV UV_COMPILE_BYTECODE=1 \
 
 COPY backend/pyproject.toml backend/uv.lock ./
 
+# Local/dev resuelve torch+cu130; en la imagen de EC2 forzamos torch+cpu
+# (sin wheels nvidia ~4–6 GB). El lock sigue siendo CUDA para `uv sync` en el host.
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --frozen --no-dev --no-install-project
+    uv sync --frozen --no-dev --no-install-project --no-install-package torch \
+    && uv pip install --python /opt/auditor/backend/.venv/bin/python \
+        "torch>=2.6.0" --index-url https://download.pytorch.org/whl/cpu
 
 COPY backend/app ./app
-
-RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --frozen --no-dev --no-install-project
 
 
 FROM python:3.13-slim-bookworm AS runtime
