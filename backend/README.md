@@ -53,6 +53,8 @@ El export enriquece cada fila con alertas multi-label (`CODIGO_NO_COINCIDE`, `DI
 
 ## Docker
 
+`uv sync` en el host instala **torch+CUDA**. La imagen de EC2 fuerza **torch+cpu** (sin wheels nvidia) para no tumbar CI/disco.
+
 Desde la **raíz del monorepo**:
 
 ```bash

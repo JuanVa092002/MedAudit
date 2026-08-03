@@ -11,6 +11,9 @@ push main (backend/**) → GHCR → EC2 (Compose) → Cloudflare Tunnel
 CI: [`.github/workflows/publish-medic-auditor-api.yml`](../../.github/workflows/publish-medic-auditor-api.yml)  
 Tags: `latest`, `sha-<corto>`. Pesos DL **no** van en la imagen.
 
+En el host: `uv sync` instala **torch+CUDA** (índice `pytorch-cu130`).  
+En Docker/EC2 el Dockerfile fuerza **torch+cpu** (sin wheels nvidia ~4–6 GB).
+
 ```bash
 # Build local (raíz del monorepo)
 docker build -f backend/Dockerfile -t medic-auditor-api .
