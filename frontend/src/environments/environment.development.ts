@@ -1,5 +1,5 @@
 export const environment = {
-  production: true,
+  production: false,
   apiUrl: '/api/v1',
   healthUrl: '/health',
   apiConfigured: true,
