@@ -6,14 +6,6 @@
   "installCommand": "npm ci",
   "rewrites": [
     {
-      "source": "/api/:path*",
-      "destination": "https://medic-auditor-api.n3vers4ydie.qzz.io/api/:path*"
-    },
-    {
-      "source": "/health",
-      "destination": "https://medic-auditor-api.n3vers4ydie.qzz.io/health"
-    },
-    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

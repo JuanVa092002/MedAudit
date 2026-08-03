@@ -7,8 +7,10 @@
  *   - Si API_URL es https://host/api/v1 (no localhost), ng serve usa proxy
  *     same-origin (/api/v1 → host) para evitar CORS en el navegador.
  * Producción (Vercel):
- *   - También embebe /api/v1 y /health; vercel.json reescribe al upstream.
- *   - Evita depender de CORS_ORIGINS del backend remoto.
+ *   - Embebe /api/v1 y /health; vercel.json reescribe al upstream.
+ * Producción (Firebase u otro host sin proxy):
+ *   - Embebe la URL absoluta del API. Requiere CORS_ORIGINS del origen Firebase.
+ *   - Firebase Hosting NO puede reescribir /api a un host externo (solo Vercel).
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -254,14 +256,10 @@ const hasExplicitApiUrl = Boolean((env.API_URL || process.env.API_URL || '').tri
 const proxyTarget = proxyTargetFromApiUrl(rawApiUrl, env.API_PROXY_TARGET);
 const remoteUpstream = Boolean(proxyTarget) && !isLocalHost(rawApiUrl);
 
-// Misma estrategia en ng serve y producción (Vercel): el navegador llama /api/v1
-// (same-origin) y el proxy/rewrite reenvía al host remoto. Evita CORS.
-const useSameOriginProxy = remoteUpstream;
-
-const browserApiUrl = useSameOriginProxy ? '/api/v1' : rawApiUrl;
-const browserHealthUrl = useSameOriginProxy
-  ? '/health'
-  : deriveHealthUrl(rawApiUrl, env.HEALTH_URL || process.env.HEALTH_URL);
+// ng serve: proxy same-origin cuando la API es remota.
+// Producción: solo Vercel puede reescribir /api → upstream. Firebase/otros usan URL absoluta + CORS.
+const useDevSameOriginProxy = remoteUpstream;
+const useProdSameOriginProxy = remoteUpstream && isVercel;
 
 const apiConfigured = hasExplicitApiUrl || !isVercel;
 
@@ -271,17 +269,25 @@ if (isVercel && !hasExplicitApiUrl) {
   );
 }
 
-const shared = {
-  apiUrl: browserApiUrl,
-  healthUrl: browserHealthUrl,
-  apiConfigured,
-};
-
 if (mode === 'all' || mode === 'development') {
-  writeEnvironment('environment.ts', { production: false, ...shared });
-  writeEnvironment('environment.development.ts', { production: false, ...shared });
+  const devApiUrl = useDevSameOriginProxy ? '/api/v1' : rawApiUrl;
+  const devHealthUrl = useDevSameOriginProxy
+    ? '/health'
+    : deriveHealthUrl(rawApiUrl, env.HEALTH_URL || process.env.HEALTH_URL);
+  writeEnvironment('environment.ts', {
+    production: false,
+    apiUrl: devApiUrl,
+    healthUrl: devHealthUrl,
+    apiConfigured,
+  });
+  writeEnvironment('environment.development.ts', {
+    production: false,
+    apiUrl: devApiUrl,
+    healthUrl: devHealthUrl,
+    apiConfigured,
+  });
   writeProxyConfig(
-    useSameOriginProxy
+    useDevSameOriginProxy
       ? proxyTarget
       : isLocalHost(rawApiUrl)
         ? 'http://localhost:8000'
@@ -289,13 +295,17 @@ if (mode === 'all' || mode === 'development') {
   );
 }
 
+let publishedApiUrl = rawApiUrl;
+let publishedHealthUrl = deriveHealthUrl(rawApiUrl, env.HEALTH_URL || process.env.HEALTH_URL);
+let publishedProxyTarget = null;
+
 if (mode === 'all' || mode === 'production') {
-  const prodApiUrl = useSameOriginProxy
+  const prodApiUrl = useProdSameOriginProxy
     ? '/api/v1'
     : rawApiUrl.startsWith('/')
       ? 'http://localhost:8000/api/v1'
       : rawApiUrl;
-  const prodHealthUrl = useSameOriginProxy
+  const prodHealthUrl = useProdSameOriginProxy
     ? '/health'
     : deriveHealthUrl(prodApiUrl, env.HEALTH_URL || process.env.HEALTH_URL);
   writeEnvironment('environment.production.ts', {
@@ -305,17 +315,24 @@ if (mode === 'all' || mode === 'production') {
     apiConfigured,
   });
   // Regenerar vercel.json con el upstream actual (o sin proxy si es local).
-  writeVercelConfig(remoteUpstream ? proxyTarget : null);
+  writeVercelConfig(useProdSameOriginProxy ? proxyTarget : null);
+  publishedApiUrl = prodApiUrl;
+  publishedHealthUrl = prodHealthUrl;
+  publishedProxyTarget = useProdSameOriginProxy ? proxyTarget : null;
+} else if (useDevSameOriginProxy) {
+  publishedApiUrl = '/api/v1';
+  publishedHealthUrl = '/health';
+  publishedProxyTarget = proxyTarget;
 }
 
 writeFileSync(
   join(frontendRoot, 'public', 'config.json'),
   JSON.stringify(
     {
-      apiUrl: browserApiUrl,
-      healthUrl: browserHealthUrl,
+      apiUrl: publishedApiUrl,
+      healthUrl: publishedHealthUrl,
       upstreamApiUrl: rawApiUrl,
-      proxyTarget: useSameOriginProxy ? proxyTarget : null,
+      proxyTarget: publishedProxyTarget,
       apiConfigured,
       builtAt: new Date().toISOString(),
     },
@@ -326,11 +343,16 @@ writeFileSync(
 );
 
 console.log(`[set-env] upstreamApiUrl=${rawApiUrl}`);
-console.log(`[set-env] browser apiUrl=${browserApiUrl}`);
-console.log(`[set-env] browser healthUrl=${browserHealthUrl}`);
-if (useSameOriginProxy) {
+console.log(`[set-env] browser apiUrl=${publishedApiUrl}`);
+console.log(`[set-env] browser healthUrl=${publishedHealthUrl}`);
+if (useDevSameOriginProxy && (mode === 'all' || mode === 'development')) {
+  console.log(`[set-env] ng serve same-origin proxy → ${proxyTarget}`);
+}
+if (useProdSameOriginProxy && (mode === 'all' || mode === 'production')) {
+  console.log(`[set-env] Vercel same-origin rewrite → ${proxyTarget}`);
+} else if (remoteUpstream && (mode === 'all' || mode === 'production')) {
   console.log(
-    `[set-env] same-origin proxy → ${proxyTarget} (evita CORS en ${isVercel ? 'Vercel' : 'ng serve'})`
+    '[set-env] producción con URL absoluta (Firebase/hosting sin proxy). Asegura CORS_ORIGINS.'
   );
 }
 console.log(`[set-env] apiConfigured=${apiConfigured}`);
