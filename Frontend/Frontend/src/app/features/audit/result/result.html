@@ -12,19 +12,35 @@
 
         <div>
           <h1>
-            Auditoría completada
+            @if (codigoAnalizando) {
+              Auditoría en proceso
+            } @else {
+              Auditoría completada
+            }
           </h1>
 
           <p>
-            El proceso de auditoría ha finalizado correctamente.
-            Consulta el resumen de los hallazgos identificados.
+            @if (codigoAnalizando) {
+              El ETL terminó; aún se analiza la coincidencia semántica de códigos CUPS.
+              Los conteos afectados se actualizarán al finalizar.
+            } @else {
+              El proceso de auditoría ha finalizado correctamente.
+              Consulta el resumen de los hallazgos identificados.
+            }
           </p>
         </div>
 
-        <span class="completed-badge">
-          <span>✓</span>
-          Completada
-        </span>
+        @if (codigoAnalizando) {
+          <span class="completed-badge completed-badge--processing">
+            <span class="stage-spinner-inline" aria-hidden="true"></span>
+            Procesando
+          </span>
+        } @else {
+          <span class="completed-badge">
+            <span>✓</span>
+            Completada
+          </span>
+        }
 
       </div>
 
@@ -44,13 +60,19 @@
 
     <div class="meta-item">
       <span>ESTADO</span>
-      <strong>Procesamiento finalizado</strong>
+      <strong>
+        @if (codigoAnalizando) {
+          Analizando CUPS (pairwise)…
+        } @else {
+          Procesamiento finalizado
+        }
+      </strong>
     </div>
 
     <div class="meta-item">
       <span>FECHA</span>
       <strong>
-        {{ result?.createdAt ?? '—' }}
+        {{ formatFecha(result?.createdAt) }}
       </strong>
     </div>
 
@@ -87,11 +109,15 @@
         </span>
 
         <strong>
-          {{ result?.totalRecords ?? '—' }}
+          @if (metricLoading('structural')) {
+            <span class="skeleton-shine skeleton-shine--lg" aria-busy="true" aria-label="Cargando"></span>
+          } @else {
+            {{ formatNumber(result?.totalRecords) }}
+          }
         </strong>
 
         <span class="metric-card__description">
-          Total de registros procesados
+          Total procesados
         </span>
 
       </article>
@@ -104,11 +130,15 @@
         </span>
 
         <strong>
-          {{ result?.consistentRecords ?? '—' }}
+          @if (metricLoading('pairwise')) {
+            <span class="skeleton-shine skeleton-shine--lg" aria-busy="true" aria-label="Cargando"></span>
+          } @else {
+            {{ formatNumber(result?.consistentRecords) }}
+          }
         </strong>
 
         <span class="metric-card__description">
-          Registros sin inconsistencias
+          Sin inconsistencias
         </span>
 
       </article>
@@ -121,24 +151,32 @@
         </span>
 
         <strong>
-          {{ result?.inconsistentRecords ?? '—' }}
+          @if (metricLoading('pairwise')) {
+            <span class="skeleton-shine skeleton-shine--lg" aria-busy="true" aria-label="Cargando"></span>
+          } @else {
+            {{ formatNumber(result?.inconsistentRecords) }}
+          }
         </strong>
 
         <span class="metric-card__description">
-          Registros con hallazgos
+          Con hallazgos
         </span>
 
       </article>
 
 
-      <article class="metric-card metric-card--warning">
+      <article class="metric-card metric-card--warning metric-card--money">
 
         <span class="metric-card__label">
           Impacto potencial
         </span>
 
         <strong>
-          {{ result?.potentialLeakage ?? '—' }}
+          @if (metricLoading('pairwise')) {
+            <span class="skeleton-shine skeleton-shine--lg" aria-busy="true" aria-label="Cargando"></span>
+          } @else {
+            {{ formatMoney(result?.potentialLeakage) }}
+          }
         </strong>
 
         <span class="metric-card__description">
@@ -187,7 +225,11 @@
           </span>
 
           <strong>
-            {{ result?.cantidadDiscordante ?? '—' }}
+            @if (metricLoading('structural')) {
+              <span class="skeleton-shine" aria-busy="true" aria-label="Cargando"></span>
+            } @else {
+              {{ formatNumber(result?.cantidadDiscordante) }}
+            }
           </strong>
 
           <p>
@@ -210,7 +252,11 @@
           </span>
 
           <strong>
-            {{ result?.noFacturado ?? '—' }}
+            @if (metricLoading('structural')) {
+              <span class="skeleton-shine" aria-busy="true" aria-label="Cargando"></span>
+            } @else {
+              {{ formatNumber(result?.noFacturado) }}
+            }
           </strong>
 
           <p>
@@ -233,11 +279,73 @@
           </span>
 
           <strong>
-            {{ result?.sinSoporteClinico ?? '—' }}
+            @if (metricLoading('structural')) {
+              <span class="skeleton-shine" aria-busy="true" aria-label="Cargando"></span>
+            } @else {
+              {{ formatNumber(result?.sinSoporteClinico) }}
+            }
           </strong>
 
           <p>
             Registros que requieren revisión del soporte clínico.
+          </p>
+        </div>
+
+      </article>
+
+
+      <article class="finding-card">
+
+        <div class="finding-card__icon">
+          ≠
+        </div>
+
+        <div>
+          <span>
+            CODIGO NO COINCIDE
+          </span>
+
+          <strong>
+            @if (metricLoading('pairwise')) {
+              <span class="skeleton-shine" aria-busy="true" aria-label="Cargando código no coincide"></span>
+            } @else {
+              {{ formatNumber(result?.codigoNoCoincide) }}
+            }
+          </strong>
+
+          <p>
+            @if (codigoAnalizando) {
+              Analizando coincidencia semántica CUPS…
+            } @else {
+              CUPS de historia clínica distinto al facturado (regla + pairwise).
+            }
+          </p>
+        </div>
+
+      </article>
+
+
+      <article class="finding-card">
+
+        <div class="finding-card__icon">
+          ?
+        </div>
+
+        <div>
+          <span>
+            DIAGNOSTICO NO RELACIONADO
+          </span>
+
+          <strong>
+            @if (metricLoading('structural')) {
+              <span class="skeleton-shine" aria-busy="true" aria-label="Cargando"></span>
+            } @else {
+              {{ formatNumber(result?.diagnosticoNoRelacionado) }}
+            }
+          </strong>
+
+          <p>
+            Diagnóstico sin relación clara con el procedimiento (regla determinística).
           </p>
         </div>
 
@@ -256,7 +364,11 @@
           </span>
 
           <strong>
-            {{ result?.validatedRecords ?? '—' }}
+            @if (metricLoading('pairwise')) {
+              <span class="skeleton-shine" aria-busy="true" aria-label="Cargando"></span>
+            } @else {
+              {{ formatNumber(result?.validatedRecords) }}
+            }
           </strong>
 
           <p>
@@ -269,6 +381,273 @@
     </div>
 
   </section>
+
+
+  <section class="records-section">
+
+    <div class="section-heading section-heading--row">
+
+      <div>
+        <span class="eyebrow">
+          DETALLE
+        </span>
+
+        <h2>
+          Validaciones de la carga
+        </h2>
+
+        <p>
+          Registros ya auditados con reglas e IA al procesar la carga.
+          Haz clic en una fila para ver el detalle. Usa filtros y exportación para revisar hallazgos.
+        </p>
+      </div>
+
+      <div class="records-actions">
+        <button
+          type="button"
+          class="button button--secondary"
+          [disabled]="exportando || codigoAnalizando"
+          (click)="exportar('csv')"
+        >
+          Exportar CSV
+        </button>
+        <button
+          type="button"
+          class="button button--secondary"
+          [disabled]="exportando || codigoAnalizando"
+          (click)="exportar('json')"
+        >
+          Exportar JSON
+        </button>
+      </div>
+
+    </div>
+
+    <div class="filters-bar">
+      <div class="filter-group">
+        <span class="filter-label">Alerta</span>
+        <div class="segmented" role="tablist" aria-label="Filtrar por alerta">
+          @for (alerta of alertasDisponibles; track alerta.valor) {
+            <button
+              type="button"
+              role="tab"
+              [attr.aria-selected]="alertaSeleccionada === alerta.valor"
+              [class.active]="alertaSeleccionada === alerta.valor"
+              [class.seg--alta]="alerta.severidad === 'ALTA'"
+              [class.seg--media]="alerta.severidad === 'MEDIA'"
+              [class.seg--ok]="alerta.severidad === 'NINGUNA'"
+              (click)="setAlerta(alerta.valor)"
+            >
+              {{ alerta.etiqueta }}
+            </button>
+          }
+        </div>
+      </div>
+
+      @if (hayFiltrosActivos) {
+        <button
+          type="button"
+          class="button button--ghost button--sm"
+          (click)="limpiarFiltros()"
+        >
+          Limpiar
+        </button>
+      }
+    </div>
+
+    @if (errorValidaciones) {
+      <p class="inline-error">{{ errorValidaciones }}</p>
+    }
+
+    @if (loadingValidaciones) {
+      <div class="records-table-wrap" aria-busy="true" aria-label="Cargando validaciones">
+        <div class="skeleton-rows">
+          @for (i of skeletonRowIndexes; track i) {
+            <span class="skeleton-shine skeleton-shine--block"></span>
+          }
+        </div>
+      </div>
+    } @else if (validaciones.length === 0) {
+      <p class="inline-status">No hay registros con los filtros actuales.</p>
+    } @else {
+      <div class="records-table-wrap">
+        <table class="records-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Atención</th>
+              <th>Alerta</th>
+              <th>Severidad</th>
+              <th>CUPS</th>
+              <th>Estado</th>
+              <th>Valor</th>
+              <th class="col-action">
+                <span class="sr-only">Acción</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of validaciones; track item.id) {
+              <tr
+                class="records-row"
+                tabindex="0"
+                role="button"
+                [attr.aria-label]="'Ver detalle del registro ' + item.id"
+                (click)="abrirDetalle(item)"
+                (keydown.enter)="abrirDetalle(item)"
+                (keydown.space)="$event.preventDefault(); abrirDetalle(item)"
+              >
+                <td>{{ item.id }}</td>
+                <td>{{ item.id_atencion }}</td>
+                <td>
+                  <span class="alerta-cell">{{ textoAlerta(item) }}</span>
+                </td>
+                <td>
+                  <span
+                    class="severity-pill"
+                    [class.severity-pill--alta]="item.severidad === 'ALTA'"
+                    [class.severity-pill--media]="item.severidad === 'MEDIA'"
+                  >
+                    {{ item.severidad ?? '—' }}
+                  </span>
+                </td>
+                <td>{{ item.codigo_cups_unificado || item.codigo_cups || '—' }}</td>
+                <td>{{ item.estado_conciliacion }}</td>
+                <td>{{ formatMoney(item.valor_total) }}</td>
+                <td class="row-actions">
+                  <span class="row-detail-affordance" aria-hidden="true">
+                    Detalle
+                    <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+                      <path
+                        d="M6 3.5L10.5 8L6 12.5"
+                        stroke="currentColor"
+                        stroke-width="1.6"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      />
+                    </svg>
+                  </span>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <div class="pager">
+        <span>
+          {{ formatNumber(totalValidaciones) }} registros · página {{ page }} de {{ totalPages }}
+        </span>
+        <div class="pager__controls">
+          <button
+            type="button"
+            class="button button--secondary"
+            [disabled]="page <= 1"
+            (click)="paginaAnterior()"
+          >
+            Anterior
+          </button>
+          <button
+            type="button"
+            class="button button--secondary"
+            [disabled]="page >= totalPages"
+            (click)="paginaSiguiente()"
+          >
+            Siguiente
+          </button>
+        </div>
+      </div>
+    }
+
+  </section>
+
+
+  @if (modalAbierto) {
+    <div class="modal-backdrop" (click)="cerrarDetalle()"></div>
+    <article
+      class="modal-card"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="modal-detalle-title"
+    >
+      <header class="modal-card__header">
+        <div>
+          <span class="eyebrow">DETALLE DE AUDITORÍA</span>
+          <h3 id="modal-detalle-title">
+            Registro #{{ modalItem?.id }} · Atención {{ modalItem?.id_atencion }}
+          </h3>
+        </div>
+        <button
+          type="button"
+          class="modal-close"
+          (click)="cerrarDetalle()"
+          aria-label="Cerrar detalle"
+        >
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path
+              d="M4 4L12 12M12 4L4 12"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linecap="round"
+            />
+          </svg>
+        </button>
+      </header>
+
+      <div class="modal-card__body">
+        <div class="modal-meta">
+          <div>
+            <span>Estado conciliación</span>
+            <strong>{{ modalItem?.estado_conciliacion ?? '—' }}</strong>
+          </div>
+          <div>
+            <span>Severidad</span>
+            <strong>{{ modalItem?.severidad ?? '—' }}</strong>
+          </div>
+          <div>
+            <span>CUPS</span>
+            <strong>{{ modalItem?.codigo_cups_unificado || modalItem?.codigo_cups || '—' }}</strong>
+          </div>
+          <div>
+            <span>Valor</span>
+            <strong>{{ formatMoney(modalItem?.valor_total) }}</strong>
+          </div>
+        </div>
+
+        @if (modalDetalle.length === 0) {
+          <p class="inline-status">Sin hallazgos para este registro.</p>
+        } @else {
+          <ul class="alerta-list">
+            @for (detalle of modalDetalle; track $index) {
+              <li class="alerta-item">
+                <div class="alerta-item__head">
+                  <span class="alerta-tag">{{ detalle.etiqueta }}</span>
+                </div>
+                <p class="alerta-item__justificacion">
+                  <strong>Justificación</strong>
+                  {{ detalle.justificacion || 'Sin justificación disponible.' }}
+                </p>
+                <p class="alerta-item__accion">
+                  <strong>Acción recomendada</strong>
+                  {{ detalle.accion || 'Sin acción recomendada.' }}
+                </p>
+              </li>
+            }
+          </ul>
+        }
+      </div>
+
+      <footer class="modal-card__footer">
+        <button
+          type="button"
+          class="button button--secondary"
+          (click)="cerrarDetalle()"
+        >
+          Cerrar
+        </button>
+      </footer>
+    </article>
+  }
 
 
   <section class="result-actions">

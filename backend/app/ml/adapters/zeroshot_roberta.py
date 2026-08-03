@@ -62,6 +62,11 @@ class ModeloDlZeroshotRoberta:
             or registro.get("procedimiento")
             or ""
         )
+        cie10 = (
+            registro.get("diagnostico_principal_cie10_atencion")
+            or registro.get("cie10")
+            or None
+        )
         cups_hc = registro.get("codigo_cups")
         cups_pf = registro.get("codigo_cups_facturado") or registro.get("codigo_cups_unificado")
 
@@ -70,6 +75,7 @@ class ModeloDlZeroshotRoberta:
             str(procedimiento),
             cups_hc=str(cups_hc) if cups_hc else None,
             cups_facturado=str(cups_pf) if cups_pf else None,
+            cie10=str(cie10) if cie10 else None,
         )
 
         explainer = get_explainer()

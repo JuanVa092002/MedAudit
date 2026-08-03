@@ -42,6 +42,7 @@ app.add_middleware(
 app.include_router(api_router, prefix=settings.api_prefix)
 
 
+@app.get("/", response_model=RespuestaSalud, tags=["health"], include_in_schema=False)
 @app.get("/health", response_model=RespuestaSalud, tags=["health"])
 def salud_raiz() -> RespuestaSalud:
     return RespuestaSalud(status="ok", version=settings.app_version)

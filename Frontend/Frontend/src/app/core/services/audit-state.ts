@@ -191,30 +191,23 @@ export class AuditState {
         return formData;
     }
 
-    const datasetTypes: SourceDatasetType[] = [
-        'pacientes',
-        'prefactura',
-        'historia_clinica_detalle',
-        'atenciones'
-    ];
+    const mapping: Record<SourceDatasetType, string> = {
+      pacientes: 'pacientes',
+      atenciones: 'atenciones',
+      historia_clinica_detalle: 'historia_clinica',
+      prefactura: 'prefactura',
+    };
 
-    for (const type of datasetTypes) {
-
-        const uploadedFile = this.separatedFiles[type];
-
-        if (!uploadedFile) {
+    for (const [frontendKey, backendKey] of Object.entries(mapping)) {
+      const uploadedFile = this.separatedFiles[frontendKey as SourceDatasetType];
+      if (!uploadedFile) {
         continue;
-        }
-
-        formData.append(
-        type,
-        uploadedFile.file,
-        uploadedFile.name
-        );
+      }
+      formData.append(backendKey, uploadedFile.file, uploadedFile.name);
     }
 
     return formData;
-    }
+  }
 
   // ─────────────────────────────────────────────
   // CLEAR

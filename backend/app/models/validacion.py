@@ -41,7 +41,11 @@ class Validacion(Base):
     cantidad_discordante: Mapped[bool] = mapped_column(Boolean, default=False)
     no_facturado: Mapped[bool] = mapped_column(Boolean, default=False)
     sin_soporte_clinico: Mapped[bool] = mapped_column(Boolean, default=False)
+    diagnostico_no_relacionado: Mapped[bool] = mapped_column(Boolean, default=False)
+    codigo_no_coincide: Mapped[bool] = mapped_column(Boolean, default=False)
     validado: Mapped[bool] = mapped_column(Boolean, default=True)
+    justificacion: Mapped[str | None] = mapped_column(Text, nullable=True)
+    accion_recomendada: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     id_paciente_atencion: Mapped[str | None] = mapped_column(String(32), nullable=True)
     fecha_atencion_atencion: Mapped[str | None] = mapped_column(String(64), nullable=True)
@@ -67,4 +71,3 @@ class Validacion(Base):
     )
 
     carga = relationship("Carga", back_populates="validaciones")
-    predicciones = relationship("Prediccion", back_populates="validacion", cascade="all, delete-orphan")

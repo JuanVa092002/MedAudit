@@ -44,5 +44,6 @@ Thumbs.db
 .env*
 !.env.example
 
-# Generado en build (Vercel / npm run build)
+# Generado en build / start
 /public/config.json
+/proxy.conf.json

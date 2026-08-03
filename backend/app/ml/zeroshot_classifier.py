@@ -1,7 +1,13 @@
 """Clasificador Zero-Shot de inconsistencias semánticas clínicas (Capa 2).
 
-Usa RoBERTa biomédico-clínico español (familia MarIA / PlanTL) vía
-sentence-transformers, sin fine-tuning supervisado.
+Decisión primaria por **capa de conocimiento clínico CIE-10/CUPS**
+(``app.ml.knowledge``): determinística, auditable y sin dependencia de pesos DL.
+
+La similitud coseno con RoBERTa biomédico-clínico español (familia MarIA / PlanTL)
+vía sentence-transformers queda como **evidencia secundaria** (scores) cuando la
+capa de conocimiento no tiene suficiente información, pero no decide la clase
+(la evaluación empírica demostró que el coseno no discrimina "diagnóstico vs
+procedimiento" clínicamente).
 
 Nota: PlanTL-GOB-ES/roberta-base-bne ya no publica pesos en el Hub.
 Se usa la ruta local de roberta-base-biomedical-clinical-es.
@@ -14,10 +20,11 @@ from pathlib import Path
 from typing import Any
 
 from app.config import settings
+from app.ml.knowledge import evaluar_relacion
 
 logger = logging.getLogger(__name__)
 
-VERSION_CLASIFICADOR = "zeroshot-roberta-biomedical-v1"
+VERSION_CLASIFICADOR = "zeroshot-roberta-biomedical-v2"
 
 HIPOTESIS = {
     "DIAGNOSTICO_NO_RELACIONADO": (
@@ -32,12 +39,12 @@ HIPOTESIS = {
 
 class ZeroShotSemanticClassifier:
     """
-    Zero-Shot Classification por similitud de embeddings con hipotesis NLI.
+    Clasificación semántica diagnostico-procedimiento.
 
     Flujo:
     1. Si cups_hc != cups_facturado → CODIGO_NO_COINCIDE (regla exacta).
-    2. Si no, compara embeddings del par diagnostico-procedimiento vs hipotesis.
-    3. Asigna semaforo ROJO / AMARILLO / VERDE segun confianza.
+    2. Capa de conocimiento CIE-10/CUPS → CONSISTENTE o DIAGNOSTICO_NO_RELACIONADO.
+    3. Sin evidencia → CONSISTENTE (sin alerta) con scores de coseno informativos.
     """
 
     def __init__(
@@ -101,7 +108,7 @@ class ZeroShotSemanticClassifier:
                 for clase, texto in self.hipotesis.items()
             }
             logger.info("Zero-Shot listo (hipotesis cacheadas)")
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             self._error_carga = str(exc)
             logger.exception("Error cargando clasificador Zero-Shot")
             raise
@@ -150,9 +157,17 @@ class ZeroShotSemanticClassifier:
         *,
         cups_hc: str | None = None,
         cups_facturado: str | None = None,
+        cie10: str | None = None,
     ) -> dict:
         """
         Clasifica el par diagnostico-procedimiento.
+
+        Args:
+            diagnostico: Texto del diagnóstico (CIE-10) de la historia clínica.
+            procedimiento: Texto del procedimiento facturado (CUPS).
+            cups_hc: Código CUPS registrado en la historia clínica.
+            cups_facturado: Código CUPS facturado en la prefactura.
+            cie10: Código CIE-10 del diagnóstico (p. ej. "I219"), opcional.
 
         Returns:
             {clase, confianza, scores, semaforo, fuente, modelo_usado}
@@ -170,7 +185,7 @@ class ZeroShotSemanticClassifier:
                 "modelo_usado": self.version,
             }
 
-        # 1) Regla exacta de CUPS (world-class: no usar DL para igualdad de strings)
+        # 1) Regla exacta de CUPS (no usar DL para igualdad de strings)
         regla = self._clasificar_por_cups(cups_hc, cups_facturado)
         if regla is not None:
             logger.info(
@@ -180,61 +195,85 @@ class ZeroShotSemanticClassifier:
             )
             return regla
 
-        try:
-            self._cargar()
-            assert self._modelo is not None and self._emb_hipotesis is not None
-
-            from sentence_transformers import util
-
-            texto_par = f"{diag} [SEP] {proc}"
-            emb_par = self._modelo.encode(texto_par, convert_to_tensor=True)
-
-            score_diag = float(
-                util.cos_sim(
-                    emb_par, self._emb_hipotesis["DIAGNOSTICO_NO_RELACIONADO"]
-                ).item()
-            )
-            score_codigo = float(
-                util.cos_sim(emb_par, self._emb_hipotesis["CODIGO_NO_COINCIDE"]).item()
-            )
-
-            if score_codigo > self.umbral_minima and score_codigo > score_diag:
-                clase = "CODIGO_NO_COINCIDE"
-                confianza = score_codigo
-            elif score_diag > self.umbral_minima and score_diag > score_codigo:
-                clase = "DIAGNOSTICO_NO_RELACIONADO"
-                confianza = score_diag
-            else:
-                clase = "CONSISTENTE"
-                confianza = float(max(0.0, min(1.0, 1.0 - max(score_diag, score_codigo))))
-
-            resultado = {
+        # 2) Capa de conocimiento clínico CIE-10/CUPS (determinística)
+        resultado_kb = evaluar_relacion(
+            diag,
+            proc,
+            cie10=cie10,
+            cups=cups_facturado or cups_hc,
+        )
+        if resultado_kb.estado == "RELACIONADO":
+            confianza = 0.92 if resultado_kb.fuente == "regla_cie10_cups" else 0.75
+            clase = "CONSISTENTE"
+            return {
                 "clase": clase,
                 "confianza": round(confianza, 4),
-                "scores": {
-                    "diagnostico": round(score_diag, 4),
-                    "codigo": round(score_codigo, 4),
-                },
+                "scores": {"diagnostico": round(confianza, 4), "codigo": 0.0},
                 "semaforo": self._semaforo(confianza, clase),
-                "fuente": "zeroshot_nli",
+                "fuente": resultado_kb.fuente,
                 "modelo_usado": self.version,
+                "evidencia": self._evidencia_kb(resultado_kb),
             }
-            logger.debug("Zero-Shot classify → %s", resultado)
-            return resultado
-        except Exception as exc:  # noqa: BLE001
-            logger.exception("Fallo en classify Zero-Shot")
+        if resultado_kb.estado == "NO_RELACIONADO":
+            confianza = 0.90 if resultado_kb.fuente == "regla_cie10_cups" else 0.72
+            clase = "DIAGNOSTICO_NO_RELACIONADO"
             return {
-                "clase": "ERROR",
-                "confianza": 0.0,
-                "scores": {"diagnostico": 0.0, "codigo": 0.0},
-                "semaforo": "AMARILLO",
-                "fuente": "error",
-                "mensaje": str(exc),
+                "clase": clase,
+                "confianza": round(confianza, 4),
+                "scores": {"diagnostico": round(confianza, 4), "codigo": 0.0},
+                "semaforo": self._semaforo(confianza, clase),
+                "fuente": resultado_kb.fuente,
                 "modelo_usado": self.version,
+                "evidencia": self._evidencia_kb(resultado_kb),
             }
 
+        # 3) Sin evidencia por conocimiento: no se emite alerta. El coseno queda
+        #    como evidencia informativa (scores) si los pesos locales existen.
+        scores = {"diagnostico": 0.0, "codigo": 0.0}
+        try:
+            self._cargar()
+            if self._modelo is not None and self._emb_hipotesis is not None:
+                from sentence_transformers import util
+
+                texto_par = f"{diag} [SEP] {proc}"
+                emb_par = self._modelo.encode(texto_par, convert_to_tensor=True)
+                score_diag = float(
+                    util.cos_sim(
+                        emb_par, self._emb_hipotesis["DIAGNOSTICO_NO_RELACIONADO"]
+                    ).item()
+                )
+                score_codigo = float(
+                    util.cos_sim(
+                        emb_par, self._emb_hipotesis["CODIGO_NO_COINCIDE"]
+                    ).item()
+                )
+                scores = {
+                    "diagnostico": round(score_diag, 4),
+                    "codigo": round(score_codigo, 4),
+                }
+        except Exception as exc:  # noqa: BLE001
+            logger.debug("Coseno informativo no disponible: %s", exc)
+
+        return {
+            "clase": "CONSISTENTE",
+            "confianza": 0.55,
+            "scores": scores,
+            "semaforo": "VERDE",
+            "fuente": "sin_evidencia",
+            "modelo_usado": self.version,
+        }
+
+    @staticmethod
+    def _evidencia_kb(resultado_kb: Any) -> dict:
+        """Convierte el resultado de la capa de conocimiento a JSON serializable."""
+        return {
+            "capitulo_cie10": resultado_kb.capitulo_cie10,
+            "grupo_cups": resultado_kb.grupo_cups,
+            "capitulos_proc": sorted(resultado_kb.capitulos_proc or []),
+        }
+
     def classify_batch(self, pares: list[dict]) -> list[dict]:
-        """Clasifica una lista de pares {diagnostico, procedimiento, cups_*?}."""
+        """Clasifica una lista de pares {diagnostico, procedimiento, cups_*?, cie10?}."""
         resultados: list[dict] = []
         for par in pares:
             resultados.append(
@@ -243,6 +282,7 @@ class ZeroShotSemanticClassifier:
                     par.get("procedimiento", ""),
                     cups_hc=par.get("cups_hc"),
                     cups_facturado=par.get("cups_facturado"),
+                    cie10=par.get("cie10"),
                 )
             )
         return resultados

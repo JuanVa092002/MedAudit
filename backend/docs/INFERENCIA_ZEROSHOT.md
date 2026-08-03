@@ -1,113 +1,28 @@
-# Inferencia Zero-Shot — Auditor Médico Digital
+# Detección de inconsistencias (IA)
 
-Sistema de clasificación **Zero-Shot** para inconsistencias semánticas clínicas
-(diagnóstico CIE-10 vs procedimiento CUPS) antes de radicar la factura.
+No hay endpoint de inferencia suelto: la IA corre en el **enriquecimiento del export / carga** (`enriquecer_registros_con_ia`).
 
-## Arquitectura (3 capas)
+## Capas
 
-| Capa | Componente | Rol |
-|------|------------|-----|
-| 1 | `app/services/rules.py` | Reglas determinísticas: `CANTIDAD_DISCORDANTE`, `NO_FACTURADO`, `SIN_SOPORTE_CLINICO` (**no modificar**) |
-| 2 | `app/ml/zeroshot_classifier.py` | RoBERTa biomédico + hipótesis NLI (Zero-Shot) |
-| 3 | `app/services/explainer.py` | Plantillas determinísticas (sin LLM) |
+| Orden | Componente | Decide |
+|-------|------------|--------|
+| 1 | `app/services/rules.py` | `CANTIDAD_DISCORDANTE`, `NO_FACTURADO`, `SIN_SOPORTE_CLINICO` |
+| 2 | `app/ml/knowledge.py` | `DIAGNOSTICO_NO_RELACIONADO` (CIE-10 ↔ CUPS, determinístico) |
+| 3 | `app/ml/retrieval_cups/` | `CODIGO_NO_COINCIDE` (regla exacta + cross-encoder pairwise) |
 
-### Modelo base
+Salida de negocio: `alertas`, `severidad`, `justificacion`, `accion_recomendada`.
 
-- Checkpoint local: `app/ml/models/roberta_base_biomedical_clinical_es/`
-- Repo HF: [`PlanTL-GOB-ES/roberta-base-biomedical-clinical-es`](https://huggingface.co/PlanTL-GOB-ES/roberta-base-biomedical-clinical-es)
-- **Nota Capstone:** `PlanTL-GOB-ES/roberta-base-bne` está deprecado y ya no publica pesos.
-  Usamos el RoBERTa clínico de la misma familia MarIA/PlanTL.
+El RoBERTa zero-shot (`zeroshot_classifier`) queda para evaluación/scripts; **no** decide en el export masivo.
 
-### Clases de salida (Capa 2)
-
-| Clase | Cómo se decide |
-|-------|----------------|
-| `CODIGO_NO_COINCIDE` | Preferente: regla exacta `cups_hc != cups_facturado`. Fallback: hipótesis Zero-Shot |
-| `DIAGNOSTICO_NO_RELACIONADO` | Similitud coseno del par vs hipótesis NLI |
-| `CONSISTENTE` | Ningún score de hipótesis supera el umbral mínimo (0.40) |
-| `REQUIERE_REVISION` | Plantilla Capa 3 cuando la confianza semántica es baja |
-
-Semáforo: `ROJO` (≥0.65), `AMARILLO` (≥0.50), `VERDE` (resto / consistente).
-
-## Instalación / pesos
+## Pesos
 
 ```bash
 cd backend
-uv sync
 uv run python -m app.ml.scripts.descargar_modelo --modelo roberta-biomedical
+# Pairwise CUPS (producto):
+uv run python -m app.ml.scripts.descargar_modelo_pairwise
 ```
 
-Dependencias ya declaradas en `pyproject.toml`: `torch`, `sentence-transformers`, `transformers`.
+Sin artefactos pairwise, `CODIGO_NO_COINCIDE` usa solo la regla exacta (`cups_hc != cups_facturado`).
 
-## API
-
-### Inferencia por atención (flujo existente)
-
-```bash
-curl -X POST "http://localhost:8000/api/v1/inferencia/dl" \
-  -H "Content-Type: application/json" \
-  -d '{"id_atencion":"ATN-000005","modelo":"zeroshot-roberta"}'
-```
-
-### Inferencia semántica directa (demo Capstone / Streamlit)
-
-```bash
-curl -X POST "http://localhost:8000/api/v1/inferencia/semantica" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "diagnostico": "Infarto agudo del miocardio, no especificado",
-    "procedimiento": "Angioplastia coronaria",
-    "cups_hc": "391201",
-    "cups_facturado": "391201"
-  }'
-```
-
-Ejemplo con código discordante (regla exacta, sin depender del DL):
-
-```bash
-curl -X POST "http://localhost:8000/api/v1/inferencia/semantica" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "diagnostico": "Neumonia, no especificada",
-    "procedimiento": "Radiografia de torax",
-    "cups_hc": "871111",
-    "cups_facturado": "881332"
-  }'
-```
-
-### Estado / modelos
-
-```bash
-curl http://localhost:8000/api/v1/inferencia/status
-curl http://localhost:8000/api/v1/modelos
-```
-
-El modelo activo por defecto es `zeroshot-roberta` si los pesos locales están disponibles.
-
-## Tests
-
-```bash
-# Rápidos (regla CUPS + plantillas, sin cargar pesos)
-uv run pytest tests/test_zeroshot_classifier.py -q -m "not slow"
-
-# Incluye smoke con modelo real
-uv run pytest tests/test_zeroshot_classifier.py -q
-```
-
-## Performance
-
-- Carga del modelo: una sola vez (singleton `get_classifier()`).
-- Inferencia CPU: objetivo &lt; 1 s por transacción tras el warm-up.
-- Hipótesis NLI cacheadas en embeddings al cargar.
-
-## Archivos clave
-
-```text
-app/ml/zeroshot_classifier.py
-app/ml/adapters/zeroshot_roberta.py
-app/services/explainer.py
-app/api/v1/inferencia.py          # + POST /semantica
-app/schemas/inferencia.py
-app/ml/registry.py                # preferencia zeroshot-roberta
-tests/test_zeroshot_classifier.py
-```
+Más detalle → [`../app/ml/README.md`](../app/ml/README.md)

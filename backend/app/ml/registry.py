@@ -1,9 +1,7 @@
 """Registro de modelos Deep Learning enchufables (solo Hugging Face).
 
-Agrega un adapter nuevo aquí y automáticamente entra a:
-- GET /api/v1/modelos
-- Inferencia (si lo eliges como activo)
-- Evaluación comparativa (scripts/evaluar_modelos.py)
+Agrega un adapter nuevo aquí y automáticamente entra a la evaluación
+comparativa (scripts/evaluar_modelos.py).
 """
 
 from __future__ import annotations

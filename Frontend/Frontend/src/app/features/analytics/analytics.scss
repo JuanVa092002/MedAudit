@@ -5,33 +5,7 @@
 .analytics {
   max-width: 1600px;
   margin: 0 auto;
-  padding: 15px 15px 15px;
-}
-
-.analytics-kpis {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 1rem;
-  margin-bottom: 1.5rem;
-}
-
-.analytics-kpis article {
-  padding: 1rem 1.25rem;
-  border: 1px solid rgba(24, 34, 48, 0.08);
-  border-radius: 12px;
-  background: #fff;
-}
-
-.analytics-kpis span {
-  display: block;
-  font-size: 0.75rem;
-  color: #667085;
-  margin-bottom: 0.35rem;
-}
-
-.analytics-kpis strong {
-  font-size: 1.25rem;
-  color: #182230;
+  padding: 0 0 24px;
 }
 
 .dashboard-container {
@@ -40,15 +14,25 @@
 
 .dashboard-frame {
   width: 100%;
-  min-height: 720px;
   border-radius: 16px;
   overflow: hidden;
   border: 1px solid rgba(24, 34, 48, 0.08);
   background: #fff;
+  box-shadow: 0 1px 2px rgba(15, 35, 34, 0.04);
 }
 
+/* Altura generosa para que Looker/Data Studio no necesite scroll interno;
+   el scroll queda en la página del shell. */
 .dashboard-frame iframe {
+  display: block;
   width: 100%;
-  height: 720px;
+  height: 2700px;
   border: 0;
+  overflow: hidden;
+}
+
+@media (max-width: 900px) {
+  .dashboard-frame iframe {
+    height: 2600px;
+  }
 }

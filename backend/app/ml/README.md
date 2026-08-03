@@ -1,27 +1,32 @@
 # ML / DL
 
-El backend no entrena modelos. Solo define el **contrato** y llama adapters.
+En runtime el backend **no entrena**: enriquece validaciones con reglas + knowledge + pairwise CUPS.
 
-| Archivo | Quién lo toca |
-|---------|---------------|
-| `port.py` | Contrato `PuertoModeloAuditor` (no cambiar sin avisar) |
-| `service.py` | Orquestación + guardado de predicciones |
-| `adapters/dummy_ml.py` | MLE → reemplazar por modelo real |
-| `adapters/dummy_dl.py` | DLE → reemplazar por modelo real |
+## Qué usa el producto
 
-## Pasos para el MLE
+| Pieza | Rol |
+|-------|-----|
+| `knowledge.py` | `DIAGNOSTICO_NO_RELACIONADO` (CIE-10 ↔ CUPS) |
+| `retrieval_cups/` | `CODIGO_NO_COINCIDE` (regla exacta + cross-encoder) |
+| `service.py` | `enriquecer_registros_con_ia` (export / carga) |
+| `rules.py` (services) | Flags estructurales |
 
-1. Implementar `predecir(registro: dict) -> dict` como en el dummy.
-2. Registrar la clase en `service.py`.
-3. No tocar `app/api/v1/inferencia.py`.
+Por fila: binarias 0/1, `alertas`, `severidad`, `justificacion`, `accion_recomendada`.  
+`VALIDADO` = 0 si cualquier binaria está activa.
 
-## Formato de respuesta de `predecir`
+## Pesos (no van en Git)
 
-```python
-{
-    "resultado": "CON_INCONSISTENCIAS" | "SIN_INCONSISTENCIAS",
-    "resumen": "texto corto para la UI",
-    "alertas": [...],
-    "modelo_usado": "nombre-version",
-}
+```bash
+uv run python -m app.ml.scripts.descargar_modelo --modelo roberta-biomedical
+uv run python -m app.ml.scripts.descargar_modelo_pairwise
 ```
+
+Artefactos pairwise: `others/data/cups_retrieval/pairwise_definitivo/modelo/`.
+
+## Scripts útiles
+
+| Script | Uso |
+|--------|-----|
+| `descargar_modelo` / `descargar_modelo_pairwise` | Pesos |
+| `verificar_setup` / `setup_equipo` | Onboarding |
+| `entrenar_*` / `evaluar_*` (pairwise) | Offline, no runtime |

@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.core import database
 from app.core.database import obtener_sesion_bd
+from app.models.carga import Carga
 from app.schemas.carga import RespuestaErrorCarga, RespuestaListaCargas, RespuestaCarga
 from app.services import cargas as servicio_cargas
 
@@ -36,6 +37,22 @@ def _ejecutar_unificado_en_segundo_plano(carga_id: str, ruta_csv: Path) -> None:
         servicio_cargas.procesar_carga_unificada(db, carga_id, ruta_csv)
     finally:
         db.close()
+
+
+def _respuesta_carga(c: Carga, **overrides) -> RespuestaCarga:
+    data = {
+        "carga_id": c.id,
+        "estado": c.estado,
+        "mensaje_usuario": c.mensaje_usuario,
+        "progreso": c.progreso,
+        "activa": c.activa,
+        "ia_estado": getattr(c, "ia_estado", None) or "lista",
+        "ia_mensaje": getattr(c, "ia_mensaje", None),
+        "created_at": c.created_at,
+        "updated_at": c.updated_at,
+    }
+    data.update(overrides)
+    return RespuestaCarga(**data)
 
 
 @router.post("", response_model=RespuestaCarga, status_code=202)
@@ -70,14 +87,14 @@ async def crear_carga(
         carga = servicio_cargas.crear_carga(db, carga_id)
         background_tasks.add_task(_ejecutar_etl_en_segundo_plano, carga_id, upload_dir)
 
-        return RespuestaCarga(
-            carga_id=carga.id,
+        return _respuesta_carga(
+            carga,
             estado="procesando",
             mensaje_usuario="Uniendo historia clínica y prefactura…",
             progreso=0,
             activa=False,
-            created_at=carga.created_at,
-            updated_at=carga.updated_at,
+            ia_estado="pendiente",
+            ia_mensaje=None,
         )
     except ValueError as exc:
         raise HTTPException(
@@ -110,14 +127,14 @@ async def crear_carga_unificada(
         carga = servicio_cargas.crear_carga(db, carga_id)
         background_tasks.add_task(_ejecutar_unificado_en_segundo_plano, carga_id, ruta_csv)
 
-        return RespuestaCarga(
-            carga_id=carga.id,
+        return _respuesta_carga(
+            carga,
             estado="procesando",
             mensaje_usuario="Importando dataset unificado…",
             progreso=0,
             activa=False,
-            created_at=carga.created_at,
-            updated_at=carga.updated_at,
+            ia_estado="pendiente",
+            ia_mensaje=None,
         )
     except ValueError as exc:
         raise HTTPException(
@@ -133,18 +150,7 @@ async def crear_carga_unificada(
 @router.get("", response_model=RespuestaListaCargas)
 def listar_cargas(db: Session = Depends(obtener_sesion_bd)) -> RespuestaListaCargas:
     cargas = servicio_cargas.listar_cargas(db)
-    items = [
-        RespuestaCarga(
-            carga_id=c.id,
-            estado=c.estado,  # type: ignore[arg-type]
-            mensaje_usuario=c.mensaje_usuario,
-            progreso=c.progreso,
-            activa=c.activa,
-            created_at=c.created_at,
-            updated_at=c.updated_at,
-        )
-        for c in cargas
-    ]
+    items = [_respuesta_carga(c) for c in cargas]
     return RespuestaListaCargas(items=items, total=len(items))
 
 
@@ -153,15 +159,7 @@ def obtener_carga(carga_id: str, db: Session = Depends(obtener_sesion_bd)) -> Re
     carga = servicio_cargas.obtener_carga(db, carga_id)
     if not carga:
         raise HTTPException(status_code=404, detail="Carga no encontrada")
-    return RespuestaCarga(
-        carga_id=carga.id,
-        estado=carga.estado,  # type: ignore[arg-type]
-        mensaje_usuario=carga.mensaje_usuario,
-        progreso=carga.progreso,
-        activa=carga.activa,
-        created_at=carga.created_at,
-        updated_at=carga.updated_at,
-    )
+    return _respuesta_carga(carga)
 
 
 @router.get("/{carga_id}/errores", response_model=RespuestaErrorCarga)

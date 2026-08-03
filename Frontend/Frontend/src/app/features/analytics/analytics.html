@@ -1,39 +1,16 @@
 <section class="analytics">
 
-  @if (resumen) {
-    <section class="analytics-kpis">
-      <article>
-        <span>Registros</span>
-        <strong>{{ formatNumber(resumen.total_registros) }}</strong>
-      </article>
-      <article>
-        <span>Inconsistencias</span>
-        <strong>{{ formatNumber(resumen.total_inconsistencias) }}</strong>
-      </article>
-      <article>
-        <span>Atenciones con alerta</span>
-        <strong>{{ formatNumber(resumen.total_atenciones_con_alerta) }}</strong>
-      </article>
-      <article>
-        <span>Impacto potencial</span>
-        <strong>$ {{ formatNumber(resumen.valor_inconsistencias) }}</strong>
-      </article>
-    </section>
-  }
-
   <section class="dashboard-container">
-
     <div class="dashboard-frame">
-
       <iframe
         src="https://datastudio.google.com/embed/reporting/f6b95387-ba60-4a29-848f-7ff418b891a8/page/6zXD"
         title="Dashboard de auditoría clínica"
         allowfullscreen
-        loading="lazy">
+        loading="lazy"
+        scrolling="no"
+      >
       </iframe>
-
     </div>
-
   </section>
 
 </section>

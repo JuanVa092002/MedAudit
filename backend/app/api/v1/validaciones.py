@@ -1,41 +1,118 @@
 import csv
 import io
-import json
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 from fastapi.responses import JSONResponse, StreamingResponse
 from sqlalchemy.orm import Session
 
 from app.core.database import obtener_sesion_bd
-from app.schemas.inferencia import RespuestaInferencia
-from app.schemas.validacion import RegistroValidacion, RespuestaListaValidaciones, ActualizacionValidacion, ResumenValidaciones
-from app.ml.service import servicio_modelos
+from app.schemas.validacion import (
+    RespuestaListaValidaciones,
+    ResumenValidaciones,
+)
 from app.services.validaciones import (
-    aplicar_actualizacion,
-    obtener_resumen,
-    obtener_validacion_por_detalle,
-    obtener_validacion_por_id,
+    calcular_total_paginas,
+    convertir_a_lista,
     listar_todas_validaciones,
     listar_validaciones_servicio,
-    revalidar,
-    obtener_campos_esquema,
-    convertir_a_detalle,
-    convertir_a_lista,
-    calcular_total_paginas,
+    obtener_resumen,
 )
 
 router = APIRouter()
 
 
-def _resolver_validacion_ruta(db: Session, id_value: str):
-    if id_value.isdigit():
-        validacion = obtener_validacion_por_id(db, int(id_value))
-        if validacion:
-            return validacion
-    validacion = obtener_validacion_por_detalle(db, id_value)
-    if validacion:
-        return validacion
-    raise HTTPException(status_code=404, detail="Validación no encontrada")
+ORDEN_COLUMNAS_EXPORT: list[str] = [
+    # Identificadores
+    "id",
+    "carga_id",
+    "nota_auditor",
+    "id_detalle",
+    "id_atencion",
+    "id_prefactura",
+    "id_paciente_prefactura",
+    "id_paciente_atencion",
+    "id_paciente_unificado",
+    # Inconsistencias
+    "CANTIDAD_DISCORDANTE",
+    "NO_FACTURADO",
+    "SIN_SOPORTE_CLINICO",
+    "VALIDADO",
+    "DIAGNOSTICO_NO_RELACIONADO",
+    "CODIGO_NO_COINCIDE",
+    "alertas",
+    "severidad",
+    "estado_conciliacion",
+    # CUPS
+    "codigo_cups",
+    "codigo_cups_facturado",
+    "codigo_cups_unificado",
+    # CIE-10
+    "diagnostico_principal_cie10_atencion",
+    # Justificacion y accion
+    "justificacion",
+    "accion_recomendada",
+    # El resto
+    "tipo_item",
+    "descripcion",
+    "cantidad_realizada",
+    "fecha_registro",
+    "soporte_clinico",
+    "profesional_responsable",
+    "descripcion_servicio_facturado",
+    "cantidad_facturada",
+    "valor_unitario",
+    "valor_total",
+    "fecha_facturacion",
+    "eps",
+    "fecha_atencion_atencion",
+    "tipo_atencion_atencion",
+    "descripcion_diagnostico_atencion",
+    "medico_tratante_atencion",
+    "sede_atencion",
+    "eps_atencion",
+    "tipo_documento_paciente",
+    "edad_paciente",
+    "sexo_paciente",
+    "eps_paciente",
+    "tipo_afiliacion_paciente",
+    "ciudad_paciente",
+]
+
+def _aplicar_orden(records: list[dict], orden: list[str]) -> None:
+    """Reordena las claves de cada registro segun ``orden`` (in-place)."""
+    for rec in records:
+        nuevo: dict = {}
+        for clave in orden:
+            if clave in rec:
+                nuevo[clave] = rec[clave]
+        for clave, valor in rec.items():
+            if clave not in nuevo:
+                nuevo[clave] = valor
+        rec.clear()
+        rec.update(nuevo)
+
+
+_ALERTAS_SEVERIDAD: list[tuple[str, str]] = [
+    ("NO_FACTURADO", "ALTA"),
+    ("SIN_SOPORTE_CLINICO", "ALTA"),
+    ("CODIGO_NO_COINCIDE", "MEDIA"),
+    ("CANTIDAD_DISCORDANTE", "MEDIA"),
+    ("DIAGNOSTICO_NO_RELACIONADO", "MEDIA"),
+]
+
+
+def _sintetizar_alertas_y_severidad(records: list[dict]) -> None:
+    """Reemplaza inconsistencia/descripcion_inconsistencia/alerta_principal por
+    ``alertas`` (etiquetas CONSTANT_CASE separadas por ' | ' o 'CONSISTENTE') y
+    recalcula ``severidad`` (la mas critica de las activas, o vacia)."""
+    for rec in records:
+        rec.pop("inconsistencia", None)
+        rec.pop("descripcion_inconsistencia", None)
+        rec.pop("alerta_principal", None)
+        activas = [nombre for nombre, _ in _ALERTAS_SEVERIDAD if rec.get(nombre)]
+        sevs = {sev for nombre, sev in _ALERTAS_SEVERIDAD if rec.get(nombre)}
+        rec["alertas"] = " | ".join(activas) if activas else "CONSISTENTE"
+        rec["severidad"] = "ALTA" if "ALTA" in sevs else ("MEDIA" if sevs else "")
 
 
 @router.get("", response_model=RespuestaListaValidaciones)
@@ -53,7 +130,10 @@ def listar_validaciones(
     eps: str | None = None,
     alerta: str | None = Query(
         None,
-        description="NO_FACTURADO | SIN_SOPORTE_CLINICO | CANTIDAD_DISCORDANTE | CONSISTENTE | INCONSISTENTE",
+        description=(
+            "NO_FACTURADO | SIN_SOPORTE_CLINICO | CANTIDAD_DISCORDANTE | "
+            "DIAGNOSTICO_NO_RELACIONADO | CODIGO_NO_COINCIDE | CONSISTENTE | INCONSISTENTE"
+        ),
     ),
     severidad: str | None = Query(None, description="ALTA | MEDIA | NINGUNA"),
     db: Session = Depends(obtener_sesion_bd),
@@ -85,21 +165,55 @@ def listar_validaciones(
 
 @router.get("/resumen", response_model=ResumenValidaciones)
 def resumen_validaciones(
-    carga_id: str | None = None,
+    carga_id: str | None = Query(
+        None,
+        description="Si se omite, agrega KPIs de TODAS las cargas (dashboard). "
+        "Si se indica, limita a esa carga.",
+    ),
     db: Session = Depends(obtener_sesion_bd),
 ) -> ResumenValidaciones:
     return obtener_resumen(db, carga_id=carga_id)
 
 
-@router.get("/schema")
-def esquema_validaciones() -> dict:
-    """Catálogo de campos para Frontend / ML / BI."""
-    fields = obtener_campos_esquema()
-    return {
-        "fuente": "Equivalente a others/data/datos_unificados_validaciones.csv + extras API",
-        "total_campos": len(fields),
-        "campos": fields,
-    }
+def _preparar_registros_export(records: list[dict]) -> None:
+    """Usa flags ya persistidos en BD; sintetiza alertas/severidad para CSV/JSON."""
+    for rec in records:
+        rec.pop("flags", None)
+        # Compatibilidad: list schema usa alertas; export prioriza síntesis desde binarios.
+        if "DIAGNOSTICO_NO_RELACIONADO" not in rec:
+            rec["DIAGNOSTICO_NO_RELACIONADO"] = 0
+        if "CODIGO_NO_COINCIDE" not in rec:
+            rec["CODIGO_NO_COINCIDE"] = 0
+    _sintetizar_alertas_y_severidad(records)
+    _aplicar_orden(records, ORDEN_COLUMNAS_EXPORT)
+
+
+def _construir_csv_validaciones(records: list[dict]) -> StreamingResponse:
+    """Serializa registros a CSV descargable con columnas ordenadas.
+
+    Los flags DIAGNOSTICO_NO_RELACIONADO / CODIGO_NO_COINCIDE / justificacion
+    ya vienen persistidos tras el ETL + job pairwise; no se re-inferen aquí.
+    """
+    _preparar_registros_export(records)
+
+    filename = "validaciones_completas_ia.csv"
+    if not records:
+        return StreamingResponse(
+            iter([""]),
+            media_type="text/csv; charset=utf-8",
+            headers={"Content-Disposition": f"attachment; filename={filename}"},
+        )
+
+    output = io.StringIO()
+    writer = csv.DictWriter(output, fieldnames=ORDEN_COLUMNAS_EXPORT, extrasaction="ignore")
+    writer.writeheader()
+    writer.writerows(records)
+    output.seek(0)
+    return StreamingResponse(
+        iter([output.getvalue()]),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f"attachment; filename={filename}"},
+    )
 
 
 @router.get("/export")
@@ -120,7 +234,8 @@ def exportar_validaciones(
 ):
     """
     Exportación masiva para Power BI, Looker, Data Studio o notebooks ML.
-    Mismos filtros que GET /validaciones, sin paginación.
+    Mismos filtros que GET /validaciones, sin paginación. Lee flags ya
+    persistidos (DIAG determinístico + CODIGO exacto/pairwise).
     """
     rows = listar_todas_validaciones(
         db,
@@ -138,66 +253,33 @@ def exportar_validaciones(
     )
     records = [r.model_dump() for r in convertir_a_lista(rows)]
 
-    # Aplanar banderas anidadas para herramientas tipo Excel/BI
-    for rec in records:
-        flags = rec.pop("flags", {}) or {}
-        rec["flags_cantidad_discordante"] = flags.get("cantidad_discordante")
-        rec["flags_no_facturado"] = flags.get("no_facturado")
-        rec["flags_sin_soporte_clinico"] = flags.get("sin_soporte_clinico")
-
     if format == "json":
+        _preparar_registros_export(records)
         return JSONResponse(
             content={"total": len(records), "items": records},
             headers={"Content-Disposition": "attachment; filename=validaciones.json"},
         )
 
-    if not records:
-        output = io.StringIO()
-        output.write("")
-        output.seek(0)
-        return StreamingResponse(
-            iter([output.getvalue()]),
-            media_type="text/csv; charset=utf-8",
-            headers={"Content-Disposition": "attachment; filename=validaciones.csv"},
-        )
-
-    output = io.StringIO()
-    writer = csv.DictWriter(output, fieldnames=list(records[0].keys()), extrasaction="ignore")
-    writer.writeheader()
-    writer.writerows(records)
-    output.seek(0)
-    return StreamingResponse(
-        iter([output.getvalue()]),
-        media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": "attachment; filename=validaciones.csv"},
-    )
+    return _construir_csv_validaciones(records)
 
 
-@router.get("/{id}", response_model=RegistroValidacion)
-def obtener_validacion(id: str, db: Session = Depends(obtener_sesion_bd)) -> RegistroValidacion:
-    validacion = _resolver_validacion_ruta(db, id)
-    return convertir_a_detalle(validacion)
-
-
-@router.patch("/{id}", response_model=RegistroValidacion)
-def actualizar_validacion(
-    id: str,
-    patch: ActualizacionValidacion,
+@router.get("/export/completo")
+def exportar_validaciones_completas(
+    carga_id: str | None = Query(
+        None,
+        description="Si se omite, descarga TODAS las validaciones de la BD (todas las cargas)",
+    ),
     db: Session = Depends(obtener_sesion_bd),
-) -> RegistroValidacion:
-    validacion = _resolver_validacion_ruta(db, id)
-    updated = aplicar_actualizacion(db, validacion, patch.model_dump(exclude_unset=True))
-    return convertir_a_detalle(updated)
-
-
-@router.post("/{id}/revalidar", response_model=RegistroValidacion)
-def revalidar_validacion(id: str, db: Session = Depends(obtener_sesion_bd)) -> RegistroValidacion:
-    validacion = _resolver_validacion_ruta(db, id)
-    updated = revalidar(db, validacion)
-    return convertir_a_detalle(updated)
-
-
-@router.post("/{id}/auditar", response_model=RespuestaInferencia)
-def auditar_validacion(id: str, db: Session = Depends(obtener_sesion_bd)) -> RespuestaInferencia:
-    validacion = _resolver_validacion_ruta(db, id)
-    return servicio_modelos.inferir_validacion(db, validacion, mode="both", save=True)
+):
+    """
+    Descarga en CSV toda la data ya validada (post-ETL), con flags persistidos:
+    DIAGNOSTICO_NO_RELACIONADO, CODIGO_NO_COINCIDE, justificacion y
+    accion_recomendada.
+    """
+    rows = listar_todas_validaciones(
+        db,
+        carga_id=carga_id,
+        todas_cargas=carga_id is None,
+    )
+    records = [r.model_dump() for r in convertir_a_lista(rows)]
+    return _construir_csv_validaciones(records)

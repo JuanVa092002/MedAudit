@@ -18,43 +18,46 @@
 
   @if (!apiConfigured) {
     <p class="api-pending-banner">
-      Backend en AWS pendiente de conectar. Cuando esté desplegado, configura
-      <code>API_URL</code> en Vercel y redeploya.
+      Backend no configurado. Define
+      <code>API_URL</code>
+      en <code>.env</code> (local) o en las variables de Vercel (producción)
+      apuntando a tu API (AWS / Render) y vuelve a iniciar o redeployar.
     </p>
   }
 
 
-  <section class="metrics-grid">
+  <section class="metrics-grid" aria-label="Indicadores generales">
 
     <app-metric-card
       label="Auditorías realizadas"
-      [value]="metrics.audits"
+      [value]="formatNumber(metrics.audits)"
       description="Procesos completados"
+      [loading]="dataStatus === 'pending'"
     />
 
     <app-metric-card
       label="Inconsistencias"
-      [value]="metrics.inconsistencies"
+      [value]="formatNumber(metrics.inconsistencies)"
       description="Hallazgos detectados"
       variant="danger"
+      [loading]="dataStatus === 'pending'"
     />
 
     <app-metric-card
       label="Casos consistentes"
-      [value]="metrics.consistent"
-      description="Sin inconsistencias detectadas"
+      [value]="formatNumber(metrics.consistent)"
+      description="Sin inconsistencias"
       variant="success"
+      [loading]="dataStatus === 'pending'"
     />
 
     <app-metric-card
       label="Impacto potencial"
-      [value]="
-        metrics.potentialLeakage !== null
-          ? '$ ' + metrics.potentialLeakage
-          : null
-      "
-      description="Valor estimado identificado"
+      [value]="formatMoney(metrics.potentialLeakage)"
+      description="Valor identificado"
       variant="warning"
+      [nowrap]="true"
+      [loading]="dataStatus === 'pending'"
     />
 
   </section>
@@ -75,8 +78,8 @@
         </h2>
 
         <p>
-          Carga un archivo Excel o CSV para iniciar el proceso
-          de validación y análisis.
+          Carga un CSV unificado o los cuatro archivos separados
+          para iniciar el proceso de validación y análisis.
         </p>
 
         <a
@@ -153,20 +156,6 @@
           <i></i>
           @if (apiStatus === 'ok') { Disponible }
           @else if (apiStatus === 'error') { No disponible }
-          @else { Verificando… }
-        </span>
-      </div>
-
-      <div class="service-row">
-        <span>ML / DL</span>
-        <span
-          class="service-status"
-          [class.service-status--pending]="mlStatus === 'pending'"
-          [class.service-status--danger]="mlStatus === 'error'"
-        >
-          <i></i>
-          @if (mlStatus === 'ok') { Disponible }
-          @else if (mlStatus === 'error') { No disponible }
           @else { Verificando… }
         </span>
       </div>

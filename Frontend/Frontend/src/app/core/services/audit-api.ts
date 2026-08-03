@@ -6,7 +6,7 @@ import { AuditResultSummary } from '@/app/models/audit-result';
 import { RespuestaCarga } from '@/app/models/api/carga';
 import { CargasApi } from '@core/services/cargas-api';
 import { ValidacionesApi } from '@core/services/validaciones-api';
-import { mapResumenToAuditResult } from '@/app/core/mappers/audit-mapper';
+import { iaCargaPendiente, mapResumenToAuditResult } from '@/app/core/mappers/audit-mapper';
 import { SourceDatasetType } from '@/app/models/data/source-dataset';
 import { UploadedFile } from '@/app/models/data/uploaded-file';
 
@@ -54,10 +54,25 @@ export class AuditApi {
     return interval(1500).pipe(
       startWith(0),
       switchMap(() => this.cargasApi.obtener(cargaId)),
-      takeWhile(
-        (carga) => carga.estado === 'recibida' || carga.estado === 'procesando',
-        true
-      )
+      takeWhile((carga) => {
+        if (carga.estado === 'error') {
+          return false;
+        }
+        if (carga.estado === 'recibida' || carga.estado === 'procesando') {
+          return true;
+        }
+        // ETL lista pero pairwise aún corriendo → seguir en Processing
+        return carga.estado === 'lista' && iaCargaPendiente(carga);
+      }, true)
+    );
+  }
+
+  /** Poll hasta que el pairwise termine (o falle). */
+  seguirEnriquecimientoIa(cargaId: string): Observable<RespuestaCarga> {
+    return interval(2000).pipe(
+      startWith(0),
+      switchMap(() => this.cargasApi.obtener(cargaId)),
+      takeWhile((carga) => iaCargaPendiente(carga), true)
     );
   }
 

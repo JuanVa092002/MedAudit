@@ -14,6 +14,9 @@ class Carga(Base):
     progreso: Mapped[int] = mapped_column(Integer, default=0)
     mensaje_usuario: Mapped[str] = mapped_column(Text, default="")
     detalle_tecnico: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # pendiente | procesando | lista | error — pairwise CODIGO_NO_COINCIDE
+    ia_estado: Mapped[str] = mapped_column(String(32), default="pendiente")
+    ia_mensaje: Mapped[str | None] = mapped_column(Text, nullable=True)
     activa: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.now(UTC))
     updated_at: Mapped[datetime] = mapped_column(

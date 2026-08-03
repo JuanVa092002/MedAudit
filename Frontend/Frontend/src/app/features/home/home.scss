@@ -50,8 +50,8 @@
 .metrics-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: stretch;
   gap: 16px;
-
   margin-bottom: 20px;
 }
 

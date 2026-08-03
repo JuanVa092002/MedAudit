@@ -1,4 +1,5 @@
 export type EstadoCarga = 'recibida' | 'procesando' | 'lista' | 'error';
+export type EstadoIaCarga = 'pendiente' | 'procesando' | 'lista' | 'error';
 
 export interface RespuestaCarga {
   carga_id: string;
@@ -6,6 +7,8 @@ export interface RespuestaCarga {
   mensaje_usuario: string;
   progreso: number;
   activa: boolean;
+  ia_estado?: EstadoIaCarga;
+  ia_mensaje?: string | null;
   created_at: string | null;
   updated_at: string | null;
 }

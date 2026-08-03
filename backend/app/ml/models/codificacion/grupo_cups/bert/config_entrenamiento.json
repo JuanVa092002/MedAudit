@@ -1,0 +1,31 @@
+{
+  "max_len": 32,
+  "epochs": 6,
+  "batch": 16,
+  "lr": 2e-05,
+  "pacientes": 2,
+  "seed": 42,
+  "agrupar_por_texto": false,
+  "clases": [
+    "89",
+    "90",
+    "88",
+    "39",
+    "93",
+    "87",
+    "99",
+    "73"
+  ],
+  "mapa_clases": {
+    "89": 0,
+    "90": 1,
+    "88": 2,
+    "39": 3,
+    "93": 4,
+    "87": 5,
+    "99": 6,
+    "73": 7
+  },
+  "base_pretrained": "/home/n3vers4ydie/dev/capstone/backend/app/ml/models/bert_base_spanish_wwm_uncased",
+  "tarea": "grupo_cups"
+}
