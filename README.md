@@ -40,12 +40,11 @@ Capstone_Project/
 
 | Rol | Qué construye | Documentación clave |
 |-----|---------------|-------------------|
-| **Backend** | API, ETL, persistencia, contratos ML | [backend/README.md](backend/README.md), [backend/docs/](backend/docs/) |
-| **Frontend** | UI para cajera/auditor (dashboard, upload, detalle) | [Frontend/Frontend/](Frontend/Frontend/), Swagger `/docs` |
-| **ML / DL** | Modelos de detección de inconsistencias | [backend/app/ml/README.md](backend/app/ml/README.md), export CSV |
-| **Data / BI** | Power BI, Looker, reportes | [others/data/README.md](others/data/README.md), `GET /validaciones/export` |
-| **Data Engineer** | Calidad y transformación de datos IPS | [others/data_entregada_IPS/README.md](others/data_entregada_IPS/README.md), `app/services/etl.py` |
-| **Cybersecurity / PM** | Inventario, riesgos, alcance | [backend/docs/DECISIONES.md](backend/docs/DECISIONES.md), Swagger, `/health` |
+| **Backend** | API, ETL, persistencia, contratos ML | [backend/README.md](backend/README.md), [backend/docs/README.md](backend/docs/README.md) |
+| **Frontend** | UI para auditor (dashboard, upload, detalle) | [Frontend/Frontend/README.md](Frontend/Frontend/README.md) |
+| **ML / DL** | Modelos de detección de inconsistencias | [backend/app/ml/README.md](backend/app/ml/README.md) |
+| **Data / BI** | Looker Studio, Reportes, Calidad y transformación de datos IPS | [others/data/README.md](others/data/README.md) |
+| **Cybersecurity / PM** | Seguridad, gestión de riesgos, alcance | [Security/README.md](Security/README.md) |
 
 ## Arranque rápido (backend + frontend)
 
@@ -77,30 +76,6 @@ Al primer arranque, si la base está vacía, se carga `others/data/datos_unifica
 
 **Base de datos:** por defecto el backend usa Neon Postgres (`DATABASE_URL` en `backend/.env`). Puedes volver a SQLite local descomentando la URL `sqlite:///...` en ese archivo.
 
-## Estado actual del MVP (backend)
-
-| Área | Estado |
-|------|--------|
-| API REST v1 | ✅ Listo |
-| Seed desde CSV unificado | ✅ Listo |
-| Upload IPS + ETL en background | ✅ Listo |
-| Validaciones: listar, filtrar, export, patch | ✅ Listo |
-| Inferencia ML/DL | ✅ Zero-Shot RoBERTa clínico + reglas CUPS |
-| Inferencia semántica | ✅ `POST /api/v1/inferencia/semantica` |
-| Setup cross-platform | ✅ `EMPEZA_AQUI.md` + scripts en `backend/scripts/` |
-| Frontend Angular conectado a API | ✅ Upload, processing, result, home, history, analytics |
-| Autenticación JWT | ⏳ Fase 2 |
-| Deploy producción (Render) | ⏳ Pendiente |
-
-Detalle de pendientes → [backend/docs/ROADMAP.md](backend/docs/ROADMAP.md).
-
-## Deploy frontend (Vercel) + backend (AWS)
-
-| Capa | URL / destino |
-|------|----------------|
-| Frontend | **https://auditor-medico-kamui.vercel.app** |
-| Backend + DL | AWS (pendiente) |
-
 Guía completa → [backend/docs/DEPLOY_PRODUCCION.md](backend/docs/DEPLOY_PRODUCCION.md)
 
 ### Variables en Vercel (Settings → Environment Variables)
@@ -110,11 +85,13 @@ Guía completa → [backend/docs/DEPLOY_PRODUCCION.md](backend/docs/DEPLOY_PRODU
 | `API_URL` | Al tener URL AWS | `https://api.tudominio.com/api/v1` |
 | `HEALTH_URL` | Opcional | `https://api.tudominio.com/health` |
 
-### Variables en AWS (backend)
+### Variables en AWS (backend / Docker)
 
 | Variable | Valor |
 |----------|-------|
 | `CORS_ORIGINS` | `https://auditor-medico-kamui.vercel.app,http://localhost:4200` |
+| `DATABASE_URL` | Postgres (Supabase/Neon), no SQLite |
+| Imagen | `ghcr.io/team-kamui/medic-auditor-api` (CI en push a `main` si cambia `backend/`) |
 
 El monorepo incluye `vercel.json` en la raíz (build en `Frontend/Frontend/`). Cada push a `main` redeploya el frontend si Git está conectado en Vercel.
 

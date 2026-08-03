@@ -1,13 +1,37 @@
 from __future__ import annotations
 
-from app.ml.codificacion.servicio import ServicioCodificacion
+from pathlib import Path
+from typing import Any
+
 from app.ml.knowledge import evaluar_relacion
-from app.ml.registry import construir_registry, listar_disponibles
+from app.ml.retrieval_cups.catalogo import cargar_catalogo
+from app.ml.retrieval_cups.compositor import decidir
 from app.ml.zeroshot_classifier import ZeroShotSemanticClassifier
-from app.schemas.inferencia import InfoModelo, RespuestaEstadoInferencia
+
+RUTA_MODELO_PAIRWISE = (
+    Path(__file__).resolve().parents[3] / "others" / "data" / "cups_retrieval"
+    / "pairwise_definitivo" / "modelo"
+)
 
 
 _SEPARADOR_SEGMENTO = " | "
+
+# Orden canónico: debe coincidir con ``_ALERTAS_SEVERIDAD`` (list/export UI).
+# El frontend empareja alertas[i] ↔ justificacion[i] ↔ accion[i] por índice.
+_ORDEN_INCONSISTENCIAS: tuple[str, ...] = (
+    "NO_FACTURADO",
+    "SIN_SOPORTE_CLINICO",
+    "CODIGO_NO_COINCIDE",
+    "CANTIDAD_DISCORDANTE",
+    "DIAGNOSTICO_NO_RELACIONADO",
+)
+
+
+def _recortar(texto: str, max_len: int = 180) -> str:
+    t = " ".join((texto or "").split())
+    if len(t) <= max_len:
+        return t
+    return t[: max_len - 1].rstrip() + "…"
 
 
 def _componer_auditoria_multilabel(
@@ -23,25 +47,18 @@ def _componer_auditoria_multilabel(
     cups_facturado: str,
     diagnostico: str,
     cie10: str,
-    codigo_esperado_dl: str | None = None,
+    texto_clinico: str = "",
+    razon_cod_no_co: str | None = None,
 ) -> tuple[str, str]:
     """Compone justificacion y accion recomendada a partir de las 5 inconsistencias.
 
-    Las 5 inconsistencias son: CANTIDAD_DISCORDANTE, NO_FACTURADO,
-    SIN_SOPORTE_CLINICO, DIAGNOSTICO_NO_RELACIONADO y CODIGO_NO_COINCIDE.
-    Solo si las 5 estan en 0 se devuelve el texto de validacion consistente
-    ("Proceda con la radicacion sin observaciones").
+    El orden de los segmentos coincide con ``_ORDEN_INCONSISTENCIAS`` / alertas
+    del export, para que la UI pueda alinear etiqueta ↔ justificación ↔ acción.
     """
     segmentos: list[str] = []
     acciones: list[str] = []
 
-    if cantidad_discordante:
-        segmentos.append(
-            f"ALERTA: Cantidad realizada ({cantidad_realizada}) difiere de la "
-            f"facturada ({cantidad_facturada})."
-        )
-        acciones.append("Verifique y concilie la cantidad antes de radicar.")
-
+    # 1) NO_FACTURADO
     if no_facturado:
         segmentos.append(
             "ALERTA: El procedimiento de la historia clinica no aparece en la "
@@ -51,6 +68,7 @@ def _componer_auditoria_multilabel(
             "Genere la prefactura correspondiente o retire el detalle si no aplica."
         )
 
+    # 2) SIN_SOPORTE_CLINICO
     if sin_soporte_clinico:
         segmentos.append(
             "ALERTA: La prefactura no tiene soporte clinico asociado en la "
@@ -58,30 +76,51 @@ def _componer_auditoria_multilabel(
         )
         acciones.append("Adjunte el soporte clinico o retire el cobro.")
 
+    # 3) CODIGO_NO_COINCIDE
+    if codigo_no_coincide:
+        texto = _recortar(texto_clinico)
+        cups_f = cups_facturado or "—"
+        cups_h = cups_hc or "—"
+        if razon_cod_no_co:
+            # Pairwise / política / catálogo: la razón ya puede citar texto+CUPS;
+            # reforzamos ambos datos de forma explícita si faltan.
+            razon = razon_cod_no_co.rstrip(".")
+            if texto and texto.lower() not in razon.lower():
+                razon = (
+                    f"{razon}. Texto clinico: '{texto}'. "
+                    f"CUPS facturado: '{cups_f}'."
+                )
+            elif f"'{cups_f}'" not in razon and cups_f != "—":
+                razon = f"{razon}. CUPS facturado: '{cups_f}'."
+            segmentos.append(f"ALERTA CRITICA: {razon}")
+        else:
+            segmentos.append(
+                f"ALERTA CRITICA: El codigo CUPS facturado '{cups_f}' no coincide "
+                f"con el registrado en la Historia Clinica '{cups_h}'."
+                + (f" Texto clinico: '{texto}'." if texto else "")
+            )
+        acciones.append(
+            "Verifique el codigo CUPS en la prefactura y corrija antes de radicar."
+        )
+
+    # 4) CANTIDAD_DISCORDANTE
+    if cantidad_discordante:
+        segmentos.append(
+            f"ALERTA: Cantidad realizada ({cantidad_realizada}) difiere de la "
+            f"facturada ({cantidad_facturada})."
+        )
+        acciones.append("Verifique y concilie la cantidad antes de radicar.")
+
+    # 5) DIAGNOSTICO_NO_RELACIONADO
     if diagnostico_no_relacionado:
+        cups_diag = cups_facturado or cups_hc or "—"
         segmentos.append(
             f"ALERTA: No existe relacion clinica esperada entre el codigo CUPS "
-            f"({cups_facturado}) y el diagnostico '{diagnostico}' (CIE-10 {cie10})."
+            f"('{cups_diag}') y el diagnostico '{diagnostico}' (CIE-10 {cie10})."
         )
         acciones.append(
             "Un auditor medico debe revisar manualmente la justificacion clinica "
             "antes de radicar."
-        )
-
-    if codigo_no_coincide:
-        if codigo_esperado_dl:
-            segmentos.append(
-                f"ALERTA CRITICA: El codigo CUPS facturado '{cups_facturado}' no "
-                f"coincide con el esperado segun la descripcion clinica "
-                f"('{codigo_esperado_dl}', verificado por TextCNN)."
-            )
-        else:
-            segmentos.append(
-                f"ALERTA CRITICA: El codigo CUPS facturado '{cups_facturado}' no "
-                f"coincide con el registrado en la Historia Clinica '{cups_hc}'."
-            )
-        acciones.append(
-            "Verifique el codigo CUPS en la prefactura y corrija antes de radicar."
         )
 
     if not segmentos:
@@ -92,168 +131,194 @@ def _componer_auditoria_multilabel(
     return _SEPARADOR_SEGMENTO.join(segmentos), _SEPARADOR_SEGMENTO.join(acciones)
 
 
+def calcular_estado_deterministico(registro: dict[str, Any]) -> dict[str, Any]:
+    """Flags baratos (sin DL): DIAG knowledge + CODIGO por desigualdad exacta de CUPS.
+
+    DIAGNOSTICO_NO_RELACIONADO es determinístico (capa de conocimiento CIE-10/CUPS).
+    CODIGO_NO_COINCIDE exacto también; el pairwise se aplica después solo si
+    ``pendiente_pairwise`` es True.
+    """
+    norm = ZeroShotSemanticClassifier._normalizar_cups
+    cups_hc = registro.get("codigo_cups")
+    cups_facturado = registro.get("codigo_cups_facturado")
+    diagnostico = (registro.get("descripcion_diagnostico_atencion") or "").strip()
+    procedimiento = (
+        registro.get("descripcion_servicio_facturado")
+        or registro.get("descripcion")
+        or ""
+    ).strip()
+    cie10 = registro.get("diagnostico_principal_cie10_atencion")
+
+    a, b = norm(cups_hc), norm(cups_facturado)
+    cod_no_co = bool(a) and bool(b) and a != b
+    razon_cod_no_co: str | None = None
+    if cod_no_co:
+        razon_cod_no_co = (
+            f"El codigo CUPS facturado '{cups_facturado}' no coincide "
+            f"con el registrado en la Historia Clinica '{cups_hc}'."
+        )
+
+    cant_disc = bool(
+        registro.get("CANTIDAD_DISCORDANTE")
+        if "CANTIDAD_DISCORDANTE" in registro
+        else registro.get("cantidad_discordante")
+    )
+    no_fact = bool(
+        registro.get("NO_FACTURADO")
+        if "NO_FACTURADO" in registro
+        else registro.get("no_facturado")
+    )
+    sin_sop = bool(
+        registro.get("SIN_SOPORTE_CLINICO")
+        if "SIN_SOPORTE_CLINICO" in registro
+        else registro.get("sin_soporte_clinico")
+    )
+
+    if diagnostico and procedimiento:
+        kb = evaluar_relacion(
+            diagnostico,
+            procedimiento,
+            cie10=cie10,
+            cups=cups_hc or cups_facturado,
+        )
+        diag_no_rel = kb.estado == "NO_RELACIONADO"
+    else:
+        diag_no_rel = False
+
+    texto_clinico = (registro.get("descripcion") or "").strip()
+    pendiente_pairwise = (not cod_no_co) and bool(texto_clinico) and bool(b)
+
+    return {
+        "cant_disc": cant_disc,
+        "no_fact": no_fact,
+        "sin_sop": sin_sop,
+        "diag_no_rel": diag_no_rel,
+        "cod_no_co": cod_no_co,
+        "razon_cod_no_co": razon_cod_no_co,
+        "cantidad_realizada": int(registro.get("cantidad_realizada") or 0),
+        "cantidad_facturada": int(registro.get("cantidad_facturada") or 0),
+        "cups_hc": str(cups_hc or ""),
+        "cups_facturado": str(cups_facturado or ""),
+        "diagnostico": diagnostico,
+        "cie10": str(cie10 or ""),
+        "texto_clinico": texto_clinico,
+        "pendiente_pairwise": pendiente_pairwise,
+    }
+
+
+def materializar_estado_en_registro(registro: dict[str, Any], estado: dict[str, Any]) -> None:
+    """Escribe DIAG/CODIGO/justificacion/accion/VALIDADO sobre un dict de export."""
+    justificacion, accion = _componer_auditoria_multilabel(
+        cantidad_discordante=estado["cant_disc"],
+        no_facturado=estado["no_fact"],
+        sin_soporte_clinico=estado["sin_sop"],
+        diagnostico_no_relacionado=estado["diag_no_rel"],
+        codigo_no_coincide=estado["cod_no_co"],
+        cantidad_realizada=estado["cantidad_realizada"],
+        cantidad_facturada=estado["cantidad_facturada"],
+        cups_hc=estado["cups_hc"],
+        cups_facturado=estado["cups_facturado"],
+        diagnostico=estado["diagnostico"],
+        cie10=estado["cie10"],
+        texto_clinico=estado.get("texto_clinico") or "",
+        razon_cod_no_co=estado["razon_cod_no_co"],
+    )
+    registro["DIAGNOSTICO_NO_RELACIONADO"] = int(estado["diag_no_rel"])
+    registro["CODIGO_NO_COINCIDE"] = int(estado["cod_no_co"])
+    registro["justificacion"] = justificacion
+    registro["accion_recomendada"] = accion
+    registro["VALIDADO"] = int(
+        not (
+            estado["cant_disc"]
+            or estado["no_fact"]
+            or estado["sin_sop"]
+            or estado["diag_no_rel"]
+            or estado["cod_no_co"]
+        )
+    )
+
+
 class ServicioModelos:
     def __init__(self) -> None:
-        self._registry = construir_registry()
-        self._codificacion: ServicioCodificacion | None = None
+        self._pairwise_model = None
+        self._pairwise_tokenizer = None
+        self._catalogo_cups = None
 
     @property
-    def codificacion(self) -> ServicioCodificacion:
-        """Verificador TextCNN de CODIGO_NO_COINCIDE (carga perezosa y cacheada)."""
-        if self._codificacion is None:
-            self._codificacion = ServicioCodificacion(tarea="codigo_cups")
-        return self._codificacion
+    def catalogo_cups(self):
+        """Catalogo CUPS 2026 (carga perezosa y cacheada)."""
+        if self._catalogo_cups is None:
+            self._catalogo_cups = cargar_catalogo()
+        return self._catalogo_cups
+
+    @property
+    def pairwise_model(self):
+        """Cross-encoder pairwise de CODIGO_NO_COINCIDE (carga perezosa y cacheada)."""
+        if self._pairwise_model is None:
+            from transformers import AutoModelForSequenceClassification
+
+            self._pairwise_model = AutoModelForSequenceClassification.from_pretrained(
+                str(RUTA_MODELO_PAIRWISE)
+            )
+        return self._pairwise_model
+
+    @property
+    def pairwise_tokenizer(self):
+        if self._pairwise_tokenizer is None:
+            from transformers import AutoTokenizer
+
+            self._pairwise_tokenizer = AutoTokenizer.from_pretrained(
+                str(RUTA_MODELO_PAIRWISE)
+            )
+        return self._pairwise_tokenizer
+
+    def aplicar_pairwise_a_estados(
+        self,
+        estados: list[dict[str, Any]],
+        pendientes: list[tuple[int, str, str]],
+    ) -> None:
+        """Actualiza ``cod_no_co``/razón en ``estados`` vía cross-encoder pairwise."""
+        if not pendientes:
+            return
+        try:
+            modelo = self.pairwise_model
+            tokenizer = self.pairwise_tokenizer
+            catalogo = self.catalogo_cups
+        except (FileNotFoundError, OSError, ImportError, RuntimeError):
+            return
+        for idx, texto, cups_fact in pendientes:
+            decision = decidir(texto, cups_fact, catalogo, modelo, tokenizer)
+            if decision.codigo_no_coincide:
+                estados[idx]["cod_no_co"] = True
+                estados[idx]["razon_cod_no_co"] = decision.justificacion
 
     def enriquecer_registros_con_ia(self, registros: list[dict]) -> list[dict]:
-        """Enriquece cada fila con etiquetas IA en formato multi-label.
+        """Enriquece cada fila con etiquetas en formato multi-label (in-memory).
 
         Por cada registro añade:
-          - DIAGNOSTICO_NO_RELACIONADO (0/1, MAYUSCULAS, label binario)
-          - CODIGO_NO_COINCIDE        (0/1, MAYUSCULAS, label binario)
-          - justificacion             (minusculas, texto descriptivo)
-          - accion_recomendada        (minusculas, texto descriptivo)
+          - DIAGNOSTICO_NO_RELACIONADO (0/1) — knowledge determinística
+          - CODIGO_NO_COINCIDE        (0/1) — exacta + pairwise
+          - justificacion / accion_recomendada
 
-        CODIGO_NO_COINCIDE combina dos capas:
-          1. Regla exacta (determinística): CUPS HC != CUPS facturado.
-          2. Verificación DL (TextCNN de codificación, predict-and-compare): si la
-             regla exacta no dispara, el modelo re-deriva el código CUPS esperado
-             desde el texto clínico (``descripcion``) y lo compara con el facturado.
-             Esto detecta facturación con código inconsistente aunque HC y prefactura
-             traigan el mismo código. Si los artefactos no están entrenados, la capa
-             DL se degrada silenciosamente y queda solo la regla exacta.
-
-        La justificacion y la accion consideran las 5 inconsistencias
-        binarias (CANTIDAD_DISCORDANTE, NO_FACTURADO, SIN_SOPORTE_CLINICO,
-        DIAGNOSTICO_NO_RELACIONADO, CODIGO_NO_COINCIDE). Solo si las 5
-        estan en 0 se devuelve el texto "Proceda con la radicacion sin
-        observaciones". El orden final de las columnas en el CSV lo
-        define el endpoint de export (``ORDEN_COLUMNAS_EXPORT``).
+        Preferir persistir en BD tras ETL; este método queda para tests y
+        recompute on-demand.
         """
-        norm = ZeroShotSemanticClassifier._normalizar_cups
         estados: list[dict] = []
-        pendientes_dl: list[tuple[int, str, str]] = []
+        pendientes_pairwise: list[tuple[int, str, str]] = []
 
         for idx, registro in enumerate(registros):
-            cups_hc = registro.get("codigo_cups")
-            cups_facturado = registro.get("codigo_cups_facturado")
-            diagnostico = (registro.get("descripcion_diagnostico_atencion") or "").strip()
-            procedimiento = (
-                registro.get("descripcion_servicio_facturado")
-                or registro.get("descripcion")
-                or ""
-            ).strip()
-            cie10 = registro.get("diagnostico_principal_cie10_atencion")
-
-            a, b = norm(cups_hc), norm(cups_facturado)
-            cod_no_co = bool(a) and bool(b) and a != b
-
-            cant_disc = bool(registro.get("CANTIDAD_DISCORDANTE"))
-            no_fact = bool(registro.get("NO_FACTURADO"))
-            sin_sop = bool(registro.get("SIN_SOPORTE_CLINICO"))
-
-            if diagnostico and procedimiento:
-                kb = evaluar_relacion(
-                    diagnostico,
-                    procedimiento,
-                    cie10=cie10,
-                    cups=cups_hc or cups_facturado,
+            estado = calcular_estado_deterministico(registro)
+            if estado["pendiente_pairwise"]:
+                pendientes_pairwise.append(
+                    (idx, estado["texto_clinico"], registro.get("codigo_cups_facturado"))
                 )
-                diag_no_rel = kb.estado == "NO_RELACIONADO"
-            else:
-                diag_no_rel = False
+            estados.append(estado)
 
-            texto_clinico = (registro.get("descripcion") or "").strip()
-            if not cod_no_co and texto_clinico and b:
-                pendientes_dl.append((idx, texto_clinico, b))
-
-            estados.append(
-                {
-                    "cant_disc": cant_disc,
-                    "no_fact": no_fact,
-                    "sin_sop": sin_sop,
-                    "diag_no_rel": diag_no_rel,
-                    "cod_no_co": cod_no_co,
-                    "codigo_esperado_dl": None,
-                    "cantidad_realizada": int(registro.get("cantidad_realizada") or 0),
-                    "cantidad_facturada": int(registro.get("cantidad_facturada") or 0),
-                    "cups_hc": str(cups_hc or ""),
-                    "cups_facturado": str(cups_facturado or ""),
-                    "diagnostico": diagnostico,
-                    "cie10": str(cie10 or ""),
-                }
-            )
-
-        if pendientes_dl:
-            try:
-                resultados = self.codificacion.verificar_codigos(
-                    [(texto, codigo) for _, texto, codigo in pendientes_dl]
-                )
-            except FileNotFoundError:
-                resultados = []
-            for (idx, _, _), resultado in zip(pendientes_dl, resultados):
-                if not resultado["coincide"]:
-                    estados[idx]["cod_no_co"] = True
-                    estados[idx]["codigo_esperado_dl"] = resultado["codigo_esperado"]
+        self.aplicar_pairwise_a_estados(estados, pendientes_pairwise)
 
         for registro, estado in zip(registros, estados):
-            justificacion, accion = _componer_auditoria_multilabel(
-                cantidad_discordante=estado["cant_disc"],
-                no_facturado=estado["no_fact"],
-                sin_soporte_clinico=estado["sin_sop"],
-                diagnostico_no_relacionado=estado["diag_no_rel"],
-                codigo_no_coincide=estado["cod_no_co"],
-                cantidad_realizada=estado["cantidad_realizada"],
-                cantidad_facturada=estado["cantidad_facturada"],
-                cups_hc=estado["cups_hc"],
-                cups_facturado=estado["cups_facturado"],
-                diagnostico=estado["diagnostico"],
-                cie10=estado["cie10"],
-                codigo_esperado_dl=estado["codigo_esperado_dl"],
-            )
-
-            registro["DIAGNOSTICO_NO_RELACIONADO"] = int(estado["diag_no_rel"])
-            registro["CODIGO_NO_COINCIDE"] = int(estado["cod_no_co"])
-            registro["justificacion"] = justificacion
-            registro["accion_recomendada"] = accion
-            registro["VALIDADO"] = int(
-                not (
-                    estado["cant_disc"]
-                    or estado["no_fact"]
-                    or estado["sin_sop"]
-                    or estado["diag_no_rel"]
-                    or estado["cod_no_co"]
-                )
-            )
+            materializar_estado_en_registro(registro, estado)
         return registros
-
-    def _info_dl_activo(self) -> InfoModelo:
-        disponibles = listar_disponibles(self._registry)
-        if disponibles:
-            m = disponibles[0]
-            return InfoModelo(
-                nombre=m.nombre,
-                version=m.version,
-                disponible=True,
-                descripcion=m.descripcion,
-            )
-        primer = next(iter(self._registry.values()))
-        return InfoModelo(
-            nombre=primer.nombre,
-            version=primer.version,
-            disponible=False,
-            descripcion=primer.descripcion,
-        )
-
-    def status(self) -> RespuestaEstadoInferencia:
-        return RespuestaEstadoInferencia(
-            ml=InfoModelo(
-                nombre="ml",
-                version="dummy-ml-v0",
-                disponible=True,
-                descripcion="Modelo tabular dummy. Reemplazar con adapter MlModel.",
-            ),
-            dl=self._info_dl_activo(),
-        )
 
 
 servicio_modelos = ServicioModelos()

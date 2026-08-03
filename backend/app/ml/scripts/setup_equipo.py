@@ -81,6 +81,15 @@ def setup(*, sin_modelos: bool = False) -> int:
             ["uv", "run", "python", "-m", "app.ml.scripts.descargar_modelo", "--todos"],
             cwd=RAIZ_BACKEND,
         )
+        print("\n      Descargando cross-encoder pairwise (~485 MB, Google Drive)...")
+        print("      (Modelo fine-tuneado CODIGO_NO_COINCIDE — no se commitea en Git)")
+        _run(
+            [
+                "uv", "run", "--with", "gdown", "python",
+                "-m", "app.ml.scripts.descargar_modelo_pairwise",
+            ],
+            cwd=RAIZ_BACKEND,
+        )
         rol = "dl"
 
     print("\n[4/4] Verificando entorno...")

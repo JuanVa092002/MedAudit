@@ -78,7 +78,7 @@ Cajera sube 4–5 CSV  →  POST /api/v1/cargas
 | Negocio | `app/services/` | ETL, reglas, consultas, resúmenes, plantillas de justificación |
 | Persistencia | `app/models/` + `app/core/database.py` | Tablas SQLAlchemy |
 | Conocimiento clínico | `app/ml/knowledge.py` | Relación CIE-10↔CUPS determinística (decide DIAGNOSTICO_NO_RELACIONADO) |
-| ML / DL | `app/ml/` | Adapters DL (RoBERTa, BETO, DistilBERT…), codificación CUPS (TextCNN/BETO), enriquecimiento IA del export |
+| ML / DL | `app/ml/` | Adapters DL (RoBERTa, BETO, DistilBERT…), cross-encoder pairwise CUPS (`retrieval_cups/`), enriquecimiento IA del export |
 
 Regla: **la lógica de negocio no vive en los endpoints**. Los routers solo delegan a `services/`.
 
@@ -86,7 +86,7 @@ Regla: **la lógica de negocio no vive en los endpoints**. Los routers solo dele
 
 | Actor | Endpoints principales |
 |-------|----------------------|
-| Frontend dashboard | `GET /validaciones/resumen`, `GET /validaciones`, `GET /inferencia/status` |
+| Frontend dashboard | `GET /validaciones/resumen`, `GET /validaciones` |
 | Frontend upload | `POST /cargas`, `POST /cargas/unificado`, `GET /cargas/{id}` |
 | Frontend export IA | `GET /validaciones/export`, `/export/completo` |
 | ML entrenamiento | `GET /validaciones/export?format=csv` |
@@ -123,10 +123,9 @@ PuertoModeloDl (app/ml/port.py)
    adapters/ (RoBERTa, BETO, DistilBERT, BERT español, dummy_ml)
         ▲
         │ usa (registry + service)
-   service.py  →  enriquecer_registros_con_ia() / status()
+   service.py  →  enriquecer_registros_con_ia()
         ▲
         │ expone
-   api/v1/inferencia.py  →  GET /status
    api/v1/validaciones.py → export con IA
 ```
 
@@ -134,10 +133,10 @@ PuertoModeloDl (app/ml/port.py)
 
 El endpoint `GET /api/v1/validaciones/export` enriquece siempre cada fila con etiquetas
 **multi-label** a partir de las 5 inconsistencias binarias (3 estructurales de `rules.py` +
-2 semánticas: la capa de conocimiento `knowledge.py` para DIAGNOSTICO_NO_RELACIONADO y la
-TextCNN de codificación —predict-and-compare— para CODIGO_NO_COINCIDE). La columna `alertas`
+2 semánticas: la capa de conocimiento `knowledge.py` para DIAGNOSTICO_NO_RELACIONADO y el
+cross-encoder pairwise `retrieval_cups/compositor.py` para CODIGO_NO_COINCIDE). La columna `alertas`
 lista las etiquetas activas y `severidad` toma la más crítica (sin cargar el modelo RoBERTa
-en este flujo, que es masivo). El compositor de justificación/acción
+zero-shot en este flujo, que es masivo). El compositor de justificación/acción
 (`_componer_auditoria_multilabel`) describe las inconsistencias sin afirmación clínica absoluta.
 
 ### Capa de conocimiento determinística

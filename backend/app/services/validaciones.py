@@ -11,24 +11,43 @@ from app.models.carga import Carga
 from app.models.validacion import Validacion
 from app.schemas.validacion import RegistroValidacion, RespuestaBanderas, ResumenValidaciones
 
+_ALERTAS_SEVERIDAD: list[tuple[str, str]] = [
+    ("NO_FACTURADO", "ALTA"),
+    ("SIN_SOPORTE_CLINICO", "ALTA"),
+    ("CODIGO_NO_COINCIDE", "MEDIA"),
+    ("CANTIDAD_DISCORDANTE", "MEDIA"),
+    ("DIAGNOSTICO_NO_RELACIONADO", "MEDIA"),
+]
 
-def derivar_alerta_y_severidad(v: Validacion) -> tuple[str | None, str | None]:
-    """Mapea banderas/estado a etiquetas de alerta y severidad para la UI."""
-    if v.no_facturado or v.estado_conciliacion == "SOLO_HISTORIA_CLINICA":
-        return "NO_FACTURADO", "ALTA"
-    if v.sin_soporte_clinico or v.estado_conciliacion == "SOLO_PREFACTURA":
-        return "SIN_SOPORTE_CLINICO", "ALTA"
-    if v.cantidad_discordante:
-        return "CANTIDAD_DISCORDANTE", "MEDIA"
-    if v.validado and v.inconsistencia == "NO":
-        return "CONSISTENTE", "NINGUNA"
-    if v.inconsistencia == "SI":
-        return "INCONSISTENTE", "MEDIA"
-    return "CONSISTENTE", "NINGUNA"
+
+def _flags_activos(v: Validacion) -> list[str]:
+    mapa = {
+        "NO_FACTURADO": v.no_facturado,
+        "SIN_SOPORTE_CLINICO": v.sin_soporte_clinico,
+        "CODIGO_NO_COINCIDE": v.codigo_no_coincide,
+        "CANTIDAD_DISCORDANTE": v.cantidad_discordante,
+        "DIAGNOSTICO_NO_RELACIONADO": v.diagnostico_no_relacionado,
+    }
+    return [nombre for nombre, _sev in _ALERTAS_SEVERIDAD if mapa[nombre]]
+
+
+def derivar_alerta_y_severidad(v: Validacion) -> tuple[str | None, str | None, str]:
+    """Mapea banderas a alerta principal, severidad y cadena multi-label ``alertas``."""
+    activas = _flags_activos(v)
+    if not activas:
+        if v.validado and v.inconsistencia == "NO":
+            return "CONSISTENTE", "NINGUNA", "CONSISTENTE"
+        if v.inconsistencia == "SI":
+            return "INCONSISTENTE", "MEDIA", "INCONSISTENTE"
+        return "CONSISTENTE", "NINGUNA", "CONSISTENTE"
+
+    sevs = {sev for nombre, sev in _ALERTAS_SEVERIDAD if nombre in activas}
+    severidad = "ALTA" if "ALTA" in sevs else "MEDIA"
+    return activas[0], severidad, " | ".join(activas)
 
 
 def _a_registro(v: Validacion) -> RegistroValidacion:
-    alerta, severidad = derivar_alerta_y_severidad(v)
+    alerta, severidad, alertas = derivar_alerta_y_severidad(v)
     return RegistroValidacion(
         id=v.id,
         carga_id=v.carga_id,
@@ -36,11 +55,17 @@ def _a_registro(v: Validacion) -> RegistroValidacion:
         CANTIDAD_DISCORDANTE=int(v.cantidad_discordante),
         NO_FACTURADO=int(v.no_facturado),
         SIN_SOPORTE_CLINICO=int(v.sin_soporte_clinico),
+        DIAGNOSTICO_NO_RELACIONADO=int(v.diagnostico_no_relacionado),
+        CODIGO_NO_COINCIDE=int(v.codigo_no_coincide),
         VALIDADO=int(v.validado),
+        justificacion=v.justificacion,
+        accion_recomendada=v.accion_recomendada,
         flags=RespuestaBanderas(
             cantidad_discordante=v.cantidad_discordante,
             no_facturado=v.no_facturado,
             sin_soporte_clinico=v.sin_soporte_clinico,
+            diagnostico_no_relacionado=v.diagnostico_no_relacionado,
+            codigo_no_coincide=v.codigo_no_coincide,
         ),
         id_detalle=v.id_detalle,
         id_atencion=v.id_atencion,
@@ -80,6 +105,7 @@ def _a_registro(v: Validacion) -> RegistroValidacion:
         tipo_afiliacion_paciente=v.tipo_afiliacion_paciente,
         ciudad_paciente=v.ciudad_paciente,
         alerta_principal=alerta,
+        alertas=alertas,
         severidad=severidad,
     )
 
@@ -87,6 +113,17 @@ def _a_registro(v: Validacion) -> RegistroValidacion:
 def obtener_id_carga_activa(db: Session) -> str | None:
     carga = db.query(Carga).filter(Carga.activa.is_(True)).first()
     return carga.id if carga else None
+
+
+def _tiene_alguna_inconsistencia():
+    return or_(
+        Validacion.no_facturado.is_(True),
+        Validacion.sin_soporte_clinico.is_(True),
+        Validacion.cantidad_discordante.is_(True),
+        Validacion.diagnostico_no_relacionado.is_(True),
+        Validacion.codigo_no_coincide.is_(True),
+        Validacion.inconsistencia == "SI",
+    )
 
 
 def _consulta_base(
@@ -138,24 +175,51 @@ def _consulta_base(
             consulta = consulta.filter(Validacion.sin_soporte_clinico.is_(True))
         elif alerta_u == "CANTIDAD_DISCORDANTE":
             consulta = consulta.filter(Validacion.cantidad_discordante.is_(True))
+        elif alerta_u == "DIAGNOSTICO_NO_RELACIONADO":
+            consulta = consulta.filter(Validacion.diagnostico_no_relacionado.is_(True))
+        elif alerta_u == "CODIGO_NO_COINCIDE":
+            consulta = consulta.filter(Validacion.codigo_no_coincide.is_(True))
         elif alerta_u == "CONSISTENTE":
-            consulta = consulta.filter(Validacion.validado.is_(True), Validacion.inconsistencia == "NO")
+            consulta = consulta.filter(
+                Validacion.validado.is_(True),
+                Validacion.inconsistencia == "NO",
+                Validacion.diagnostico_no_relacionado.is_(False),
+                Validacion.codigo_no_coincide.is_(False),
+                Validacion.no_facturado.is_(False),
+                Validacion.sin_soporte_clinico.is_(False),
+                Validacion.cantidad_discordante.is_(False),
+            )
         elif alerta_u == "INCONSISTENTE":
-            consulta = consulta.filter(Validacion.inconsistencia == "SI")
+            consulta = consulta.filter(_tiene_alguna_inconsistencia())
     if severidad:
         sev = severidad.upper()
         if sev == "ALTA":
             consulta = consulta.filter(
-                or_(Validacion.no_facturado.is_(True), Validacion.sin_soporte_clinico.is_(True))
+                or_(
+                    Validacion.no_facturado.is_(True),
+                    Validacion.sin_soporte_clinico.is_(True),
+                )
             )
         elif sev == "MEDIA":
             consulta = consulta.filter(
-                Validacion.cantidad_discordante.is_(True),
+                or_(
+                    Validacion.cantidad_discordante.is_(True),
+                    Validacion.diagnostico_no_relacionado.is_(True),
+                    Validacion.codigo_no_coincide.is_(True),
+                ),
                 Validacion.no_facturado.is_(False),
                 Validacion.sin_soporte_clinico.is_(False),
             )
         elif sev == "NINGUNA":
-            consulta = consulta.filter(Validacion.validado.is_(True), Validacion.inconsistencia == "NO")
+            consulta = consulta.filter(
+                Validacion.validado.is_(True),
+                Validacion.inconsistencia == "NO",
+                Validacion.diagnostico_no_relacionado.is_(False),
+                Validacion.codigo_no_coincide.is_(False),
+                Validacion.no_facturado.is_(False),
+                Validacion.sin_soporte_clinico.is_(False),
+                Validacion.cantidad_discordante.is_(False),
+            )
     return consulta
 
 
@@ -238,25 +302,25 @@ def listar_todas_validaciones(
 
 
 def obtener_resumen(db: Session, carga_id: str | None = None) -> ResumenValidaciones:
+    """KPIs de validaciones.
+
+    - Con ``carga_id``: solo esa carga.
+    - Sin ``carga_id``: todas las cargas (totales globales del dashboard).
+    """
     consulta = db.query(Validacion)
-    activa = carga_id or obtener_id_carga_activa(db)
-    if activa:
-        consulta = consulta.filter(Validacion.carga_id == activa)
+    if carga_id:
+        consulta = consulta.filter(Validacion.carga_id == carga_id)
+        activa = carga_id
+    else:
+        activa = obtener_id_carga_activa(db)
 
     total = consulta.count()
-    inconsistencias = consulta.filter(Validacion.inconsistencia == "SI").count()
+    inconsistencias = consulta.filter(_tiene_alguna_inconsistencia()).count()
     validados = consulta.filter(Validacion.validado.is_(True)).count()
     total_atenciones = consulta.with_entities(func.count(func.distinct(Validacion.id_atencion))).scalar() or 0
 
     atenciones_con_alerta = (
-        consulta.filter(
-            or_(
-                Validacion.no_facturado.is_(True),
-                Validacion.sin_soporte_clinico.is_(True),
-                Validacion.cantidad_discordante.is_(True),
-                Validacion.inconsistencia == "SI",
-            )
-        )
+        consulta.filter(_tiene_alguna_inconsistencia())
         .with_entities(func.count(func.distinct(Validacion.id_atencion)))
         .scalar()
         or 0
@@ -271,28 +335,47 @@ def obtener_resumen(db: Session, carga_id: str | None = None) -> ResumenValidaci
         "NO_FACTURADO": consulta.filter(Validacion.no_facturado.is_(True)).count(),
         "SIN_SOPORTE_CLINICO": consulta.filter(Validacion.sin_soporte_clinico.is_(True)).count(),
         "CANTIDAD_DISCORDANTE": consulta.filter(Validacion.cantidad_discordante.is_(True)).count(),
+        "DIAGNOSTICO_NO_RELACIONADO": consulta.filter(
+            Validacion.diagnostico_no_relacionado.is_(True)
+        ).count(),
+        "CODIGO_NO_COINCIDE": consulta.filter(Validacion.codigo_no_coincide.is_(True)).count(),
     }
+
+    consistentes = consulta.filter(
+        Validacion.validado.is_(True),
+        Validacion.inconsistencia == "NO",
+        Validacion.diagnostico_no_relacionado.is_(False),
+        Validacion.codigo_no_coincide.is_(False),
+        Validacion.no_facturado.is_(False),
+        Validacion.sin_soporte_clinico.is_(False),
+        Validacion.cantidad_discordante.is_(False),
+    ).count()
 
     por_alerta = {
         "NO_FACTURADO": por_flag["NO_FACTURADO"],
         "SIN_SOPORTE_CLINICO": por_flag["SIN_SOPORTE_CLINICO"],
         "CANTIDAD_DISCORDANTE": por_flag["CANTIDAD_DISCORDANTE"],
-        "CONSISTENTE": consulta.filter(
-            Validacion.validado.is_(True), Validacion.inconsistencia == "NO"
-        ).count(),
+        "DIAGNOSTICO_NO_RELACIONADO": por_flag["DIAGNOSTICO_NO_RELACIONADO"],
+        "CODIGO_NO_COINCIDE": por_flag["CODIGO_NO_COINCIDE"],
+        "CONSISTENTE": consistentes,
     }
     por_severidad = {
         "ALTA": consulta.filter(
-            or_(Validacion.no_facturado.is_(True), Validacion.sin_soporte_clinico.is_(True))
+            or_(
+                Validacion.no_facturado.is_(True),
+                Validacion.sin_soporte_clinico.is_(True),
+            )
         ).count(),
         "MEDIA": consulta.filter(
-            Validacion.cantidad_discordante.is_(True),
+            or_(
+                Validacion.cantidad_discordante.is_(True),
+                Validacion.diagnostico_no_relacionado.is_(True),
+                Validacion.codigo_no_coincide.is_(True),
+            ),
             Validacion.no_facturado.is_(False),
             Validacion.sin_soporte_clinico.is_(False),
         ).count(),
-        "NINGUNA": consulta.filter(
-            Validacion.validado.is_(True), Validacion.inconsistencia == "NO"
-        ).count(),
+        "NINGUNA": consistentes,
     }
 
     por_eps_filas = (
@@ -303,7 +386,7 @@ def obtener_resumen(db: Session, carga_id: str | None = None) -> ResumenValidaci
     por_eps = {str(k) if k is not None else "SIN_EPS": int(v) for k, v in por_eps_filas}
 
     valor_inconsistencias = (
-        consulta.filter(Validacion.inconsistencia == "SI")
+        consulta.filter(_tiene_alguna_inconsistencia())
         .with_entities(func.coalesce(func.sum(Validacion.valor_total), 0.0))
         .scalar()
         or 0.0

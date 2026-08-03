@@ -96,8 +96,21 @@ def sembrar_desde_csv_unificado(db: Session, ruta_csv: Path, carga_id: str = "se
         estado="lista",
         progreso=100,
         mensaje_usuario="Dataset inicial cargado desde CSV unificado",
+        ia_estado="pendiente",
         activa=True,
     )
     db.add(carga)
     db.commit()
-    return cargar_validaciones_desde_csv(db, ruta_csv, carga_id)
+    total = cargar_validaciones_desde_csv(db, ruta_csv, carga_id)
+
+    from app.services.enriquecimiento import aplicar_flags_deterministicos
+
+    # Solo flags determinísticos en seed (evita cargar el modelo pairwise al arrancar).
+    aplicar_flags_deterministicos(db, carga_id)
+    carga = db.query(Carga).filter(Carga.id == carga_id).first()
+    if carga:
+        carga.ia_estado = "lista"
+        carga.ia_mensaje = "Seed: flags determinísticos aplicados (pairwise omitido)."
+    db.commit()
+    return total
+

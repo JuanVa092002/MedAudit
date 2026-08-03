@@ -1,84 +1,95 @@
-# Deploy producción — Frontend (Vercel) + Backend/DL (AWS)
+# Deploy producción — Docker (GHCR) + AWS EC2
 
-Checklist para conectar **https://auditor-medico-kamui.vercel.app** con la API en AWS.
+Checklist para conectar el frontend en Vercel con la API en EC2.
 
 ## Arquitectura
 
 ```text
-Vercel (Angular)          AWS (FastAPI + DL)
-auditor-medico-kamui  →   ALB / API Gateway / EC2 :443
-     │                         │
-     └── API_URL ──────────────┘
-     └── CORS ←────────────────┘
+GitHub Actions (push main + paths backend/**)
+        │
+        ▼
+   GHCR: medic-auditor-api
+        │  docker pull
+        ▼
+   AWS EC2 (Docker Compose) :8000
+        │  Cloudflare Tunnel + TLS
+        ▼
+   https://medic-auditor-api.<dominio>
+        ▲
+Vercel (Angular) ── API_URL / CORS
+Supabase ──── DATABASE_URL
 ```
 
-## 1. Frontend — Vercel
+## 1. Imagen (`medic-auditor-api`)
 
-Proyecto: **auditor-medico-kamui**  
-Dashboard: https://vercel.com/juan-carlos-pastas-valencias-projects/auditor-medico-kamui/settings/environment-variables
+Publicada automáticamente por [`.github/workflows/publish-medic-auditor-api.yml`](../../.github/workflows/publish-medic-auditor-api.yml) cuando hay push a `main` que toca:
 
-| Variable | Production | Ejemplo |
-|----------|------------|---------|
-| `API_URL` | **Sí** | `https://api.tudominio.com/api/v1` |
-| `HEALTH_URL` | Opcional | `https://api.tudominio.com/health` (se deduce de `API_URL` si falta) |
+- `backend/**`
+- `others/data/cups.csv` o `datos_unificados_validaciones.csv`
+- el propio workflow
 
-Tras cambiar variables: **Deployments → Redeploy** (o push a `main` si Git está conectado).
-
-El build ejecuta `scripts/set-env.mjs`, que escribe `environment.production.ts` y `public/config.json`.
-
-### CLI (alternativa)
+Tags: `latest`, `sha-<corto>`.
 
 ```bash
-cd Frontend/Frontend
-printf '%s' 'https://TU-API-AWS/api/v1' | npx vercel env add API_URL production
-npx vercel deploy --prod
+# Build local (desde la raíz del monorepo)
+docker build -f backend/Dockerfile -t medic-auditor-api .
 ```
 
-## 2. Backend — AWS
+Los pesos DL (~GB) **no** van en la imagen: se montan en un volumen o se descargan una vez con `DOWNLOAD_MODELS=1`.
 
-Variables mínimas en el servicio (ECS, EC2, Elastic Beanstalk, etc.):
+## 2. Backend en EC2
+
+### Variables (archivo `.env` junto al compose)
 
 | Variable | Valor |
 |----------|-------|
+| `DATABASE_URL` | `postgresql+psycopg://...` (Supabase; no SQLite) |
 | `CORS_ORIGINS` | `https://auditor-medico-kamui.vercel.app,http://localhost:4200` |
-| `DATABASE_URL` | Postgres/RDS (no SQLite en producción) |
-| `STORAGE_DIR` | Volumen persistente o S3 (uploads) |
+| `DOWNLOAD_MODELS` | `1` solo en el primer arranque si el volumen pairwise está vacío |
 
-Arranque:
-
-```bash
-uvicorn app.main:app --host 0.0.0.0 --port 8000
-```
-
-Detrás de ALB/API Gateway, expón HTTPS y usa esa URL en `API_URL` de Vercel.
-
-### Modelos DL en AWS
-
-Los pesos (~2 GB) no van en Git. En el servidor:
+### Arranque
 
 ```bash
-uv run python -m app.ml.scripts.setup_equipo
+# En la instancia (Docker + Compose instalados)
+mkdir -p ~/medic-auditor && cd ~/medic-auditor
+# Copiá backend/docker-compose.prod.yml y creá .env
+
+# Si el paquete GHCR es privado:
+echo "$GHCR_TOKEN" | docker login ghcr.io -u TU_USUARIO --password-stdin
+
+docker compose -f docker-compose.prod.yml pull
+DOWNLOAD_MODELS=1 docker compose -f docker-compose.prod.yml up -d   # 1ª vez
+docker compose -f docker-compose.prod.yml up -d                     # siguientes
 ```
 
-O monta los modelos en un volumen EFS y apunta `dl_*_path` en config.
+Health: `curl http://127.0.0.1:8000/health`
 
-## 3. Verificación end-to-end
+Detrás de Cloudflare Tunnel (o ALB), exponé HTTPS y usá esa URL en Vercel (`API_URL`).
 
-1. `curl https://TU-API-AWS/health` → `{"status":"ok",...}`
-2. Abre https://auditor-medico-kamui.vercel.app/home → badge **API** en verde
-3. Nueva auditoría (CSV) → processing → result con datos reales
+### Redeploy tras un nuevo push a `main`
 
-## 4. CORS — errores frecuentes
+```bash
+docker compose -f docker-compose.prod.yml pull
+docker compose -f docker-compose.prod.yml up -d
+```
 
-Si la UI carga pero las métricas fallan:
+## 3. Frontend — Vercel
 
-- Falta `https://auditor-medico-kamui.vercel.app` en `CORS_ORIGINS` del backend
-- `API_URL` en Vercel apunta a `http://` en vez de `https://`
-- El backend no es accesible públicamente (security group / firewall)
+| Variable | Production | Ejemplo |
+|----------|------------|---------|
+| `API_URL` | **Sí** | `https://medic-auditor-api.tudominio/api/v1` |
+| `HEALTH_URL` | Opcional | `https://medic-auditor-api.tudominio/health` |
 
-## 5. Orden recomendado de deploy
+Tras cambiar variables: Redeploy.
 
-1. Desplegar backend + DL en AWS y anotar URL pública HTTPS
-2. Configurar `CORS_ORIGINS` en AWS
-3. Configurar `API_URL` en Vercel y redeploy
-4. Probar flujo completo desde la UI
+## 4. Verificación
+
+1. `curl https://TU-API/health` → `{"status":"ok",...}`
+2. UI en Vercel → badge API en verde
+3. Nueva auditoría (CSV) → processing → result
+
+## 5. CORS — errores frecuentes
+
+- Falta el origen de Vercel en `CORS_ORIGINS`
+- `API_URL` en `http://` en vez de `https://`
+- Security group / Tunnel sin exponer el puerto del contenedor

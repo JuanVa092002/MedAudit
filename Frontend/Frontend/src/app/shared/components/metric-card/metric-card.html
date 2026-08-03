@@ -20,7 +20,11 @@
   </div>
 
   <strong class="metric-card__value">
-    {{ value }}
+    @if (loading) {
+      <span class="skeleton-shine skeleton-shine--lg" aria-busy="true" aria-label="Cargando"></span>
+    } @else {
+      {{ value }}
+    }
   </strong>
 
   @if (description) {

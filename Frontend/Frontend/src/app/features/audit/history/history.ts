@@ -8,7 +8,7 @@ import { CargasApi } from '@core/services/cargas-api';
 import { ValidacionesApi } from '@core/services/validaciones-api';
 import { AuditState } from '@core/services/audit-state';
 import { RespuestaCarga } from '@/app/models/api/carga';
-import { mapResumenToAuditResult } from '@/app/core/mappers/audit-mapper';
+import { mapResumenToAuditResult, iaCargaPendiente } from '@/app/core/mappers/audit-mapper';
 import {
   formatViewerDate,
   formatViewerTime,
@@ -46,23 +46,27 @@ export class History implements OnInit {
   selectedStatus: 'all' | AuditStatus = 'all';
 
   audits: AuditHistoryItem[] = [];
+  loading = true;
 
   ngOnInit(): void {
     this.cargasApi.listar().pipe(
       switchMap(({ items }) => {
         const audits = items.map((carga) => this.mapCarga(carga));
-        const completadas = items.filter((c) => c.estado === 'lista');
+        const listas = items.filter(
+          (c) => c.estado === 'lista' && !iaCargaPendiente(c)
+        );
 
-        if (completadas.length === 0) {
+        if (listas.length === 0) {
           this.audits = audits;
+          this.loading = false;
           return of(null);
         }
 
         return forkJoin(
-          completadas.map((c) => this.validacionesApi.resumen(c.carga_id))
+          listas.map((c) => this.validacionesApi.resumen(c.carga_id))
         ).pipe(
           switchMap((resumenes) => {
-            completadas.forEach((carga, index) => {
+            listas.forEach((carga, index) => {
               const audit = audits.find((a) => a.id === carga.carga_id);
               if (audit) {
                 audit.records = resumenes[index].total_registros;
@@ -70,11 +74,16 @@ export class History implements OnInit {
               }
             });
             this.audits = audits;
+            this.loading = false;
             return of(null);
           })
         );
       })
-    ).subscribe();
+    ).subscribe({
+      error: () => {
+        this.loading = false;
+      },
+    });
   }
 
   get filteredAudits(): AuditHistoryItem[] {
@@ -152,10 +161,10 @@ export class History implements OnInit {
   private mapCarga(carga: RespuestaCarga): AuditHistoryItem {
     const fecha = parseUtc(carga.created_at);
     const status: AuditStatus =
-      carga.estado === 'lista'
-        ? 'completed'
-        : carga.estado === 'error'
-          ? 'failed'
+      carga.estado === 'error'
+        ? 'failed'
+        : carga.estado === 'lista' && !iaCargaPendiente(carga)
+          ? 'completed'
           : 'processing';
 
     return {

@@ -101,29 +101,4 @@
 |---------|-------------|
 | `_fila_origen` | Número de fila en el proceso ETL original |
 
-## Campos extra en la API (no están en el CSV)
-
-| Campo API | Descripción |
-|-----------|-------------|
-| `id` | ID numérico en SQLite |
-| `carga_id` | Carga a la que pertenece el registro |
-| `nota_auditor` | Nota editable por el auditor |
-| `flags` | Objeto `{ cantidad_discordante, no_facturado, sin_soporte_clinico }` |
-| `alerta_principal` | Etiqueta derivada para la UI |
-| `severidad` | `ALTA`, `MEDIA`, `NINGUNA` |
-
-Catálogo programático → `GET /api/v1/validaciones/schema`
-
-## Distribución aproximada
-
-| `estado_conciliacion` | ~Filas |
-|-----------------------|--------|
-| `COINCIDE` | 2.790 |
-| `SOLO_HISTORIA_CLINICA` | 266 |
-| `SOLO_PREFACTURA` | 184 |
-
-## Relación con carga IPS
-
-Los CSV crudos que sube la cajera (estructura en `others/data_entregada_IPS/`) pasan por el ETL del backend y **deben producir registros con esta misma forma**.
-
 Ver → [../data_entregada_IPS/README.md](../data_entregada_IPS/README.md)

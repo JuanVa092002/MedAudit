@@ -115,7 +115,6 @@ def main() -> int:
     # Home
     check("GET /health", "GET", f"{BASE}/health")
     check("GET /api/v1/health", "GET", f"{API}/health")
-    check("GET /api/v1/inferencia/status", "GET", f"{API}/inferencia/status")
 
     # Cargas
     _, body = check("GET /api/v1/cargas", "GET", f"{API}/cargas")

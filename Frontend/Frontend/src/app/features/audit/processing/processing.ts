@@ -11,6 +11,7 @@ import { Subscription } from 'rxjs';
 import { AuditState } from '@core/services/audit-state';
 import { AuditApi } from '@core/services/audit-api';
 import { RespuestaCarga } from '@/app/models/api/carga';
+import { iaCargaPendiente } from '@/app/core/mappers/audit-mapper';
 
 type ProcessingStageStatus =
   | 'pending'
@@ -78,6 +79,12 @@ export class Processing implements OnInit, OnDestroy {
       status: 'pending'
     },
     {
+      id: 'pairwise',
+      title: 'Análisis CUPS (pairwise)',
+      description: 'Comparando texto clínico con códigos facturados…',
+      status: 'pending'
+    },
+    {
       id: 'results',
       title: 'Generación de resultados',
       description: 'Consolidando los hallazgos de la auditoría.',
@@ -138,13 +145,17 @@ export class Processing implements OnInit, OnDestroy {
       next: (carga) => {
         this.actualizarEtapas(carga);
 
-        if (carga.estado === 'lista') {
-          this.finalizarConExito(carga);
-        } else if (carga.estado === 'error') {
+        if (carga.estado === 'error') {
           this.auditApi.obtenerError(cargaId).subscribe({
             next: (mensaje) => this.marcarError(mensaje),
             error: () => this.marcarError('No se pudo procesar la auditoría.'),
           });
+          return;
+        }
+
+        // Completada solo cuando ETL + pairwise terminaron
+        if (carga.estado === 'lista' && !iaCargaPendiente(carga)) {
+          this.finalizarConExito(carga);
         }
       },
       error: (error: Error) => this.marcarError(error.message),
@@ -171,14 +182,20 @@ export class Processing implements OnInit, OnDestroy {
 
   private actualizarEtapas(carga: RespuestaCarga): void {
     const progreso = carga.progreso ?? 0;
-    const stageIndex = this.progresoAEtapa(progreso, carga.estado);
+    const stageIndex = this.progresoAEtapa(progreso, carga);
 
     this.stages.forEach((stage, index) => {
       if (index < stageIndex) {
         stage.status = 'completed';
       } else if (index === stageIndex) {
         stage.status = carga.estado === 'error' ? 'error' : 'active';
-        stage.description = carga.mensaje_usuario || stage.description;
+        if (stage.id === 'pairwise' && iaCargaPendiente(carga)) {
+          stage.description =
+            carga.ia_mensaje ||
+            'Comparando texto clínico con códigos facturados…';
+        } else {
+          stage.description = carga.mensaje_usuario || stage.description;
+        }
       } else {
         stage.status = 'pending';
       }
@@ -188,9 +205,16 @@ export class Processing implements OnInit, OnDestroy {
   }
 
 
-  private progresoAEtapa(progreso: number, estado: RespuestaCarga['estado']): number {
-    if (estado === 'lista') {
-      return this.stages.length - 1;
+  private progresoAEtapa(progreso: number, carga: RespuestaCarga): number {
+    const pairwiseIdx = this.stages.findIndex((s) => s.id === 'pairwise');
+    const resultsIdx = this.stages.length - 1;
+
+    if (carga.estado === 'lista' && !iaCargaPendiente(carga)) {
+      return resultsIdx;
+    }
+    // ETL listo, pairwise en curso → quedarse en "Procesando"
+    if (carga.estado === 'lista' && iaCargaPendiente(carga)) {
+      return pairwiseIdx >= 0 ? pairwiseIdx : resultsIdx - 1;
     }
     if (progreso < 10) {
       return 0;
@@ -207,7 +231,8 @@ export class Processing implements OnInit, OnDestroy {
     if (progreso < 90) {
       return 4;
     }
-    return 5;
+    // Reglas determinísticas (antes del pairwise)
+    return pairwiseIdx > 0 ? pairwiseIdx - 1 : 5;
   }
 
 

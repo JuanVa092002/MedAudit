@@ -1,13 +1,16 @@
 import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
+import { Subscription } from 'rxjs';
 
 import { AuditResultSummary } from '@/app/models/audit-result';
 import { RegistroValidacion } from '@/app/models/api/validacion';
 import { formatViewerDateTime } from '@/app/core/utils/date-time';
 import { formatMoney } from '@/app/core/utils/money';
 import { AuditState } from '@core/services/audit-state';
+import { AuditApi } from '@core/services/audit-api';
 import { ValidacionesApi } from '@core/services/validaciones-api';
+import { iaCargaPendiente } from '@/app/core/mappers/audit-mapper';
 
 interface AlertaDetalle {
   etiqueta: string;
@@ -26,7 +29,10 @@ export class Result implements OnInit, OnDestroy {
 
   private readonly router = inject(Router);
   private readonly auditState = inject(AuditState);
+  private readonly auditApi = inject(AuditApi);
   private readonly validacionesApi = inject(ValidacionesApi);
+
+  private iaPollSub: Subscription | null = null;
 
   result: AuditResultSummary | null = null;
 
@@ -42,19 +48,26 @@ export class Result implements OnInit, OnDestroy {
     { valor: 'SIN_SOPORTE_CLINICO', etiqueta: 'Sin soporte clínico', severidad: 'ALTA' },
     { valor: 'CANTIDAD_DISCORDANTE', etiqueta: 'Cantidad discordante', severidad: 'MEDIA' },
     { valor: 'DIAGNOSTICO_NO_RELACIONADO', etiqueta: 'Diagnóstico no relacionado', severidad: 'MEDIA' },
-    { valor: 'CODIGO_NO_COINCIDE', etiqueta: 'Código no coincide', severidad: 'ALTA' },
+    { valor: 'CODIGO_NO_COINCIDE', etiqueta: 'Código no coincide', severidad: 'MEDIA' },
     { valor: 'CONSISTENTE', etiqueta: 'Consistente', severidad: 'NINGUNA' },
     { valor: 'INCONSISTENTE', etiqueta: 'Inconsistente', severidad: 'MEDIA' },
   ];
   alertaSeleccionada = '';
 
+  loadingResumen = true;
   loadingValidaciones = false;
   exportando = false;
   errorValidaciones: string | null = null;
+  /** Pairwise aún en curso (solo si se abrió el resultado antes de terminar). */
+  codigoAnalizando = false;
+  iaMensaje: string | null = null;
 
   modalAbierto = false;
   modalItem: RegistroValidacion | null = null;
   modalDetalle: AlertaDetalle[] = [];
+
+  /** Filas skeleton de la tabla. */
+  readonly skeletonRowIndexes = [0, 1, 2, 3, 4, 5];
 
   ngOnInit(): void {
     this.result = this.auditState.getResult();
@@ -64,36 +77,59 @@ export class Result implements OnInit, OnDestroy {
       return;
     }
 
-    this.cargarConteosIa();
+    this.refrescarResumen();
     this.cargarValidaciones();
+    this.iniciarPollPairwise();
   }
 
-  /**
-   * Los conteos de CODIGO_NO_COINCIDE y DIAGNOSTICO_NO_RELACIONADO no vienen
-   * en el resumen del backend (los calcula el servicio de ML, no la BD).
-   * Se obtienen del endpoint de export con incluir_ia=true y se rellenan
-   * en el result para que los cards muestren números reales.
-   */
-  private cargarConteosIa(): void {
+  /** KPIs que cambian con pairwise → shimmer mientras analiza. */
+  metricLoading(kind: 'structural' | 'pairwise' | 'any' = 'any'): boolean {
+    if (this.loadingResumen) {
+      return true;
+    }
+    if (kind === 'pairwise' || kind === 'any') {
+      return this.codigoAnalizando;
+    }
+    return false;
+  }
+
+  private refrescarResumen(): void {
     if (!this.result?.auditId) {
       return;
     }
-    this.validacionesApi.listarConIa(this.result.auditId).subscribe({
-      next: (items) => {
-        if (!this.result) {
-          return;
+    const auditId = this.result.auditId;
+    const createdAt = this.result.createdAt;
+    this.loadingResumen = true;
+    this.auditApi.obtenerResultado(auditId, createdAt).subscribe({
+      next: (resumen) => {
+        this.result = resumen;
+        this.auditState.setResult(resumen);
+        this.loadingResumen = false;
+      },
+      error: () => {
+        this.loadingResumen = false;
+      },
+    });
+  }
+
+  private iniciarPollPairwise(): void {
+    if (!this.result?.auditId) {
+      return;
+    }
+    const auditId = this.result.auditId;
+    this.iaPollSub?.unsubscribe();
+    this.iaPollSub = this.auditApi.seguirEnriquecimientoIa(auditId).subscribe({
+      next: (carga) => {
+        const pendiente = iaCargaPendiente(carga);
+        this.codigoAnalizando = pendiente;
+        this.iaMensaje = carga.ia_mensaje ?? null;
+        if (!pendiente) {
+          this.refrescarResumen();
+          this.cargarValidaciones();
         }
-        const codigoNoCoincide = items.filter(
-          (it) => Number(it.CODIGO_NO_COINCIDE) === 1
-        ).length;
-        const diagnosticoNoRelacionado = items.filter(
-          (it) => Number(it.DIAGNOSTICO_NO_RELACIONADO) === 1
-        ).length;
-        this.result = {
-          ...this.result,
-          codigoNoCoincide,
-          diagnosticoNoRelacionado,
-        };
+      },
+      error: () => {
+        this.codigoAnalizando = false;
       },
     });
   }
@@ -120,33 +156,12 @@ export class Result implements OnInit, OnDestroy {
     this.loadingValidaciones = true;
     this.errorValidaciones = null;
 
-    const alerta = this.alertaSeleccionada;
-    const esAlertaIa = alerta === 'CODIGO_NO_COINCIDE' || alerta === 'DIAGNOSTICO_NO_RELACIONADO';
-
-    if (esAlertaIa) {
-      this.validacionesApi.listarConIa(this.result.auditId).subscribe({
-        next: (todos) => {
-          const filtrados = todos.filter((item) => this.coincideConAlerta(item, alerta));
-          this.totalValidaciones = filtrados.length;
-          this.totalPages = Math.max(1, Math.ceil(filtrados.length / this.pageSize));
-          const inicio = (this.page - 1) * this.pageSize;
-          this.validaciones = filtrados.slice(inicio, inicio + this.pageSize);
-          this.loadingValidaciones = false;
-        },
-        error: () => {
-          this.errorValidaciones = 'No se pudieron cargar las validaciones.';
-          this.loadingValidaciones = false;
-        },
-      });
-      return;
-    }
-
     this.validacionesApi
       .listar({
         carga_id: this.result.auditId,
         page: this.page,
         page_size: this.pageSize,
-        alerta: alerta || undefined,
+        alerta: this.alertaSeleccionada || undefined,
       })
       .subscribe({
         next: (respuesta) => {
@@ -161,23 +176,6 @@ export class Result implements OnInit, OnDestroy {
           this.loadingValidaciones = false;
         },
       });
-  }
-
-  private coincideConAlerta(item: RegistroValidacion, alerta: string): boolean {
-    switch (alerta) {
-      case 'CODIGO_NO_COINCIDE':
-        return this.tieneCodigoNoCoincide(item);
-      case 'DIAGNOSTICO_NO_RELACIONADO':
-        return Number(item.DIAGNOSTICO_NO_RELACIONADO) === 1;
-      default:
-        return true;
-    }
-  }
-
-  private tieneCodigoNoCoincide(item: RegistroValidacion): boolean {
-    const a = (item.codigo_cups || '').trim().toUpperCase();
-    const b = (item.codigo_cups_facturado || '').trim().toUpperCase();
-    return Boolean(a) && Boolean(b) && a !== b;
   }
 
   aplicarFiltros(): void {
@@ -202,7 +200,7 @@ export class Result implements OnInit, OnDestroy {
   }
 
   exportar(format: 'csv' | 'json' = 'csv'): void {
-    if (!this.result?.auditId || this.exportando) {
+    if (!this.result?.auditId || this.exportando || this.codigoAnalizando) {
       return;
     }
 
@@ -313,6 +311,7 @@ export class Result implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.iaPollSub?.unsubscribe();
     document.removeEventListener('keydown', this.onEscapeKey);
   }
 }

@@ -24,12 +24,10 @@ backend/
 │   │   ├── health.py      ← /health
 │   │   ├── cargas.py      ← Subir CSV IPS + estado ETL
 │   │   ├── validaciones.py← Lista, resumen, export (con IA)
-│   │   └── inferencia.py  ← GET /inferencia/status
 │   │
 │   ├── schemas/           ← Contratos JSON (request/response) — Pydantic
 │   │   ├── carga.py
 │   │   ├── validacion.py  ← Misma forma que datos_unificados_validaciones.csv
-│   │   ├── inferencia.py  ← Estado de modelos
 │   │   └── health.py
 │   │
 │   ├── models/            ← Tablas SQLite (persistencia)

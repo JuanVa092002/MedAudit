@@ -46,7 +46,11 @@
       </span>
       <span class="summary-card__body">
         <span class="summary-card__label">Total</span>
-        <strong>{{ totalAudits }}</strong>
+        @if (loading) {
+          <strong><span class="skeleton-shine" aria-busy="true"></span></strong>
+        } @else {
+          <strong>{{ totalAudits }}</strong>
+        }
       </span>
     </button>
 
@@ -70,7 +74,11 @@
       </span>
       <span class="summary-card__body">
         <span class="summary-card__label">Completadas</span>
-        <strong>{{ completedAudits }}</strong>
+        @if (loading) {
+          <strong><span class="skeleton-shine" aria-busy="true"></span></strong>
+        } @else {
+          <strong>{{ completedAudits }}</strong>
+        }
       </span>
     </button>
 
@@ -96,7 +104,11 @@
       </span>
       <span class="summary-card__body">
         <span class="summary-card__label">En proceso</span>
-        <strong>{{ processingAudits }}</strong>
+        @if (loading) {
+          <strong><span class="skeleton-shine" aria-busy="true"></span></strong>
+        } @else {
+          <strong>{{ processingAudits }}</strong>
+        }
       </span>
     </button>
 
@@ -127,7 +139,11 @@
       </span>
       <span class="summary-card__body">
         <span class="summary-card__label">Con error</span>
-        <strong>{{ failedAudits }}</strong>
+        @if (loading) {
+          <strong><span class="skeleton-shine" aria-busy="true"></span></strong>
+        } @else {
+          <strong>{{ failedAudits }}</strong>
+        }
       </span>
     </button>
 
@@ -336,11 +352,17 @@
                 </td>
 
                 <td class="td-num">
-                  <span class="numeric-value">{{ formatNumber(audit.records) }}</span>
+                  @if (loading || audit.status === 'processing') {
+                    <span class="skeleton-shine" aria-busy="true" aria-label="Cargando"></span>
+                  } @else {
+                    <span class="numeric-value">{{ formatNumber(audit.records) }}</span>
+                  }
                 </td>
 
                 <td class="td-num">
-                  @if (audit.findings > 0) {
+                  @if (loading || audit.status === 'processing') {
+                    <span class="skeleton-shine" aria-busy="true" aria-label="Cargando"></span>
+                  } @else if (audit.findings > 0) {
                     <span class="findings">
                       <svg viewBox="0 0 12 12" aria-hidden="true">
                         <path
