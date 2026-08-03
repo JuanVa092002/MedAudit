@@ -1,16 +1,10 @@
-# Documentación del backend
-
-Índice de documentación técnica y de proyecto del API.
+# Docs del backend
 
 | Documento | Contenido |
 |-----------|-----------|
-| [ARQUITECTURA.md](ARQUITECTURA.md) | Flujo end-to-end, diagrama, capas |
-| [DATOS.md](DATOS.md) | Datasets, reglas, qué CSV usar |
-| [DECISIONES.md](DECISIONES.md) | Por qué se eligió cada cosa |
-| [ROADMAP.md](ROADMAP.md) | Hecho vs pendiente |
+| [ARQUITECTURA.md](ARQUITECTURA.md) | Flujo del sistema |
+| [DATOS.md](DATOS.md) | Qué CSV usar |
+| [DEPLOY_PRODUCCION.md](DEPLOY_PRODUCCION.md) | EC2 + Vercel + GHCR |
+| [INFERENCIA_ZEROSHOT.md](INFERENCIA_ZEROSHOT.md) | Capas de detección IA |
 
-También útil:
-
-- [../README.md](../README.md) — cómo correr la API y endpoints
-- [../STRUCTURE.md](../STRUCTURE.md) — mapa del código
-- [../../README.md](../../README.md) — vista general del capstone
+Cómo correr la API → [../README.md](../README.md)
