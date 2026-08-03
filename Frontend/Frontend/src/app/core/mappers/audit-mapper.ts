@@ -4,12 +4,10 @@ import { RespuestaCarga } from '@/app/models/api/carga';
 import { formatViewerDateTime } from '@/app/core/utils/date-time';
 
 /**
- * Mapper puro: solo mapea campos del backend al modelo del frontend.
- * Sin cálculos, sin redondeos, sin fallbacks a 0 que oculten datos faltantes.
+ * Mapper puro: campos del backend → modelo del frontend.
  *
- * Los conteos de IA (CODIGO_NO_COINCIDE, DIAGNOSTICO_NO_RELACIONADO) no vienen
- * en el resumen del backend (los calcula el servicio de ML, no la BD), por eso
- * se dejan en null y se rellenan desde el endpoint de export con incluir_ia=true.
+ * DIAGNOSTICO_NO_RELACIONADO es determinístico y viene en por_flag tras el ETL.
+ * CODIGO_NO_COINCIDE se persiste de forma incremental (exacto al ETL, pairwise después).
  */
 export function mapResumenToAuditResult(
   resumen: ResumenValidaciones,
@@ -25,8 +23,8 @@ export function mapResumenToAuditResult(
     cantidadDiscordante: resumen.por_flag['CANTIDAD_DISCORDANTE'] ?? null,
     noFacturado: resumen.por_flag['NO_FACTURADO'] ?? null,
     sinSoporteClinico: resumen.por_flag['SIN_SOPORTE_CLINICO'] ?? null,
-    codigoNoCoincide: null,
-    diagnosticoNoRelacionado: null,
+    codigoNoCoincide: resumen.por_flag['CODIGO_NO_COINCIDE'] ?? null,
+    diagnosticoNoRelacionado: resumen.por_flag['DIAGNOSTICO_NO_RELACIONADO'] ?? null,
     validatedRecords: resumen.por_severidad['NINGUNA'] ?? null,
     potentialLeakage: resumen.valor_inconsistencias,
     createdAt,
@@ -34,16 +32,15 @@ export function mapResumenToAuditResult(
 }
 
 export function mapCargaEstadoToAuditStatus(
-  estado: RespuestaCarga['estado']
+  carga: Pick<RespuestaCarga, 'estado' | 'ia_estado'>
 ): AuditResultSummary['status'] {
-  switch (estado) {
-    case 'lista':
-      return 'completed';
-    case 'error':
-      return 'failed';
-    default:
-      return 'processing';
+  if (carga.estado === 'error') {
+    return 'failed';
   }
+  if (carga.estado === 'lista' && !iaCargaPendiente(carga as RespuestaCarga)) {
+    return 'completed';
+  }
+  return 'processing';
 }
 
 export function formatCargaFecha(carga: RespuestaCarga): string | null {
@@ -52,4 +49,9 @@ export function formatCargaFecha(carga: RespuestaCarga): string | null {
   }
   const formatted = formatViewerDateTime(carga.created_at);
   return formatted === '—' ? null : formatted;
+}
+
+export function iaCargaPendiente(carga: RespuestaCarga): boolean {
+  const estado = carga.ia_estado ?? 'lista';
+  return estado === 'pendiente' || estado === 'procesando';
 }

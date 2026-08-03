@@ -114,14 +114,3 @@ curl -X POST http://localhost:8000/api/v1/cargas \
   -F "historia_clinica=@03_historia_clinica_detalle.csv;filename=historia_clinica.csv" \
   -F "prefactura=@04_prefactura.csv;filename=prefactura.csv"
 ```
-
-Ejecutar desde esta carpeta o ajustar las rutas `@`.
-
-## Quién debe leer esto
-
-| Rol | Para qué |
-|-----|----------|
-| **Frontend** | Diseñar formulario de upload con los 4–5 archivos correctos |
-| **Data Engineer** | Validar que el ETL mapea bien cada columna |
-| **QA** | Casos de prueba con archivos de muestra |
-| **PM** | Entender qué entrega la IPS vs qué ve el auditor en el dashboard |

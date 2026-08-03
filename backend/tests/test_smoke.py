@@ -66,14 +66,6 @@ def test_carga_unificada(cliente):
     assert resumen["total_registros"] > 0
 
 
-def test_estado_inferencia(cliente):
-    respuesta = cliente.get("/api/v1/inferencia/status")
-    assert respuesta.status_code == 200
-    datos = respuesta.json()
-    assert datos["ml"]["disponible"] is True
-    assert datos["dl"]["disponible"] is True
-
-
 def test_exportar_csv(cliente):
     respuesta = cliente.get("/api/v1/validaciones/export?format=csv")
     assert respuesta.status_code == 200

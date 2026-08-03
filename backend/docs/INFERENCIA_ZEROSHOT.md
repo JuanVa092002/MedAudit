@@ -77,13 +77,6 @@ curl -X POST "http://localhost:8000/api/v1/inferencia/semantica" \
   }'
 ```
 
-### Estado / modelos
-
-```bash
-curl http://localhost:8000/api/v1/inferencia/status
-curl http://localhost:8000/api/v1/modelos
-```
-
 El modelo activo por defecto es `zeroshot-roberta` si los pesos locales están disponibles.
 
 ## Tests
@@ -108,8 +101,6 @@ uv run pytest tests/test_zeroshot_classifier.py -q
 app/ml/zeroshot_classifier.py
 app/ml/adapters/zeroshot_roberta.py
 app/services/explainer.py
-app/api/v1/inferencia.py          # + POST /semantica
-app/schemas/inferencia.py
 app/ml/registry.py                # preferencia zeroshot-roberta
 tests/test_zeroshot_classifier.py
 ```

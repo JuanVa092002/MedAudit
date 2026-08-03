@@ -1,11 +1,5 @@
 # Auditor Médico API — Backend MVP
 
-Backend FastAPI para el capstone **Auditor Médico Basado en IA**.
-
-> **Principio del MVP:** no limitar a Frontend, ML/DL ni herramientas BI.
-> Se expone el dataset unificado completo (misma forma que `others/data/datos_unificados_validaciones.csv`).
-> Después de la daily del equipo se pueden acotar campos; por ahora todo está disponible.
-
 Documentación del proyecto → [`../README.md`](../README.md) y [`docs/`](docs/)  
 **Setup equipo** → [`../EMPEZA_AQUI.md`](../EMPEZA_AQUI.md)  
 Mapa del código backend → [`STRUCTURE.md`](STRUCTURE.md)
@@ -14,9 +8,8 @@ Mapa del código backend → [`STRUCTURE.md`](STRUCTURE.md)
 
 ```bash
 cd backend
-bash scripts/setup.sh          # Linux / WSL / Git Bash
-# Windows PowerShell:
-powershell -ExecutionPolicy Bypass -File scripts\setup.ps1
+bash scripts/setup.sh # Linux / WSL / Git Bash
+powershell -ExecutionPolicy Bypass -File scripts\setup.ps1 # Windows PowerShell
 ```
 
 Verificación: `uv run python -m app.ml.scripts.verificar_setup`
@@ -50,6 +43,20 @@ uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 | ReDoc | http://localhost:8000/redoc |
 | Health | http://localhost:8000/health |
 
+## Docker (producción / EC2)
+
+Build desde la **raíz del monorepo**:
+
+```bash
+docker build -f backend/Dockerfile -t medic-auditor-api .
+```
+
+Compose en EC2 → [`docker-compose.prod.yml`](docker-compose.prod.yml)  
+CI/CD (GHCR, solo si cambia el backend en `main`) → [`.github/workflows/publish-medic-auditor-api.yml`](../.github/workflows/publish-medic-auditor-api.yml)  
+Guía → [`docs/DEPLOY_PRODUCCION.md`](docs/DEPLOY_PRODUCCION.md)
+
+Imagen: `ghcr.io/team-kamui/medic-auditor-api`
+
 Al arrancar, si la base está vacía, se carga automáticamente `others/data/datos_unificados_validaciones.csv`.
 
 ---
@@ -63,7 +70,6 @@ Al arrancar, si la base está vacía, se carga automáticamente `others/data/dat
 | KPIs dashboard | `GET /api/v1/validaciones/resumen` |
 | Tabla / filtros | `GET /api/v1/validaciones` |
 | Export (CSV/JSON + IA) | `GET /api/v1/validaciones/export`, `/export/completo` |
-| Estado modelos | `GET /api/v1/inferencia/status` |
 | Subir data IPS | `POST /api/v1/cargas` |
 | OpenAPI | http://localhost:8000/docs |
 
@@ -79,12 +85,11 @@ CORS abierto a `localhost:3000`, `5173`, `8080`. Pueden agrupar por `id_atencion
 | Resumen por fila | `alertas` (etiquetas activas separadas por ` \| ` o `CONSISTENTE`), `severidad` (la más crítica o vacía) |
 | Features tabulares + texto | todo el registro unificado (CIE-10, CUPS, cantidades, descripciones…) |
 | Codificación CUPS (TextCNN) | `app/ml/codificacion/` (usada en el enriquecimiento del export) |
-| Estado de modelos | `GET /api/v1/inferencia/status` |
 | Reemplazar dummy ML | `app/ml/adapters/dummy_ml.py` vía `PuertoModeloDl` (`app/ml/port.py`) |
 
 No hace falta pedir “campos permitidos”: exporten todo y seleccionen features en su notebook.
 
-### Data / BI (Power BI, Looker Studio, Data Studio, Excel)
+### Data / BI (Looker Studio / Data Studio, Excel)
 
 | Necesidad | Cómo |
 |-----------|------|
@@ -108,7 +113,7 @@ En Power BI / Looker: **Obtener datos → Web / CSV desde URL**.
 | Necesidad | Dónde |
 |-----------|-------|
 | Inventario API | `/docs`, `/health` |
-| Auth (fase 2) | hooks listos; MVP sin JWT |
+| Auth (fase 2) | hooks listos |
 
 ---
 
@@ -147,18 +152,6 @@ En Power BI / Looker: **Obtener datos → Web / CSV desde URL**.
 | GET | `/api/v1/validaciones/resumen` | KPIs (líneas, atenciones, alertas, severidad, EPS) |
 | GET | `/api/v1/validaciones/export` | Dump CSV/JSON para BI y ML (IA siempre activa) |
 | GET | `/api/v1/validaciones/export/completo` | CSV de todas las cargas (o una) con IA |
-
-### Inferencia
-
-| Método | Ruta | Descripción |
-|--------|------|-------------|
-| GET | `/api/v1/inferencia/status` | Estado de modelos ML/DL |
-
-Cada ítem trae la misma estructura que `others/data/datos_unificados_validaciones.csv` más:
-
-- `id`, `carga_id`, `nota_auditor`
-- flags anidados (`flags`) y estilo CSV (`CANTIDAD_DISCORDANTE`, …)
-- `alerta_principal` y `severidad` derivados
 
 **Filtros (válidos también en `/export`):**
 
@@ -220,18 +213,12 @@ curl -X POST http://localhost:8000/api/v1/cargas \
 
 El ETL convierte esa carga al mismo formato que `others/data/datos_unificados_validaciones.csv`.
 
-### Estado de modelos
-
-```bash
-curl http://localhost:8000/api/v1/inferencia/status
-```
-
 ## Integración ML/DL
 
 Los adapters DL implementan `PuertoModeloDl` (`app/ml/port.py`) y se registran en
-`app/ml/registry.py` (visibles en `GET /inferencia/status`).
+`app/ml/registry.py`.
 
-La **capa de conocimiento** y la **codificación CUPS (TextCNN)** se usan en el
+La **capa de conocimiento** y el **cross-encoder pairwise CUPS** se usan en el
 enriquecimiento del export (`enriquecer_registros_con_ia`).
 
 Ver también: [`app/ml/README.md`](app/ml/README.md).

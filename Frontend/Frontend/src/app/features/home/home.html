@@ -32,6 +32,7 @@
       label="Auditorías realizadas"
       [value]="formatNumber(metrics.audits)"
       description="Procesos completados"
+      [loading]="dataStatus === 'pending'"
     />
 
     <app-metric-card
@@ -39,6 +40,7 @@
       [value]="formatNumber(metrics.inconsistencies)"
       description="Hallazgos detectados"
       variant="danger"
+      [loading]="dataStatus === 'pending'"
     />
 
     <app-metric-card
@@ -46,6 +48,7 @@
       [value]="formatNumber(metrics.consistent)"
       description="Sin inconsistencias"
       variant="success"
+      [loading]="dataStatus === 'pending'"
     />
 
     <app-metric-card
@@ -54,6 +57,7 @@
       description="Valor identificado"
       variant="warning"
       [nowrap]="true"
+      [loading]="dataStatus === 'pending'"
     />
 
   </section>
@@ -152,20 +156,6 @@
           <i></i>
           @if (apiStatus === 'ok') { Disponible }
           @else if (apiStatus === 'error') { No disponible }
-          @else { Verificando… }
-        </span>
-      </div>
-
-      <div class="service-row">
-        <span>ML / DL</span>
-        <span
-          class="service-status"
-          [class.service-status--pending]="mlStatus === 'pending'"
-          [class.service-status--danger]="mlStatus === 'error'"
-        >
-          <i></i>
-          @if (mlStatus === 'ok') { Disponible }
-          @else if (mlStatus === 'error') { No disponible }
           @else { Verificando… }
         </span>
       </div>

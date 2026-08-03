@@ -1,0 +1,52 @@
+# Git / IDE
+.git
+.github
+.cursor
+**/.DS_Store
+**/.idea
+**/.vscode
+
+# Frontend y docs (no van en la imagen de la API)
+Frontend/
+Security/
+others/docs/
+others/data_entregada_IPS/
+others/data/cups_retrieval/
+others/data/*.pdf
+others/data/*copy*
+others/data/*.xlsx
+EMPEZA_AQUI.md
+vercel.json
+
+# Python / caches
+**/__pycache__/
+**/*.py[cod]
+**/.pytest_cache/
+**/.ruff_cache/
+**/.mypy_cache/
+**/.venv/
+**/venv/
+**/*.egg-info/
+
+# Runtime / datos locales
+backend/storage/
+!backend/storage/.gitkeep
+!backend/storage/uploads/.gitkeep
+backend/.env
+backend/tmp_*/
+backend/.pytest_cache/
+
+# Pesos DL (~GB) — se montan o descargan en EC2, no se bakean
+backend/app/ml/models/**
+!backend/app/ml/models/.gitkeep
+!backend/app/ml/models/README.md
+!backend/app/ml/models/.gitignore
+
+# Artefactos / ruido
+**/*.db
+**/*.log
+**/node_modules/
+*.csv
+!others/data/cups.csv
+!others/data/datos_unificados_validaciones.csv
+validaciones_completas_ia*.csv

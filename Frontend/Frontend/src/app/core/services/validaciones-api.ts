@@ -1,7 +1,6 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { map } from 'rxjs/operators';
 
 import { environment } from '@/environments/environment';
 import {
@@ -13,10 +12,6 @@ import {
   RespuestaMeta,
   RespuestaSalud,
 } from '@/app/models/api/validacion';
-import {
-  RespuestaEstadoInferencia,
-  RespuestaInferencia,
-} from '@/app/models/api/inferencia';
 
 function buildParams(filters?: FiltrosValidacion): HttpParams {
   let params = new HttpParams();
@@ -48,19 +43,6 @@ export class ValidacionesApi {
     });
   }
 
-  /**Lista todas las validaciones de una carga con flags de IA calculados (CODIGO_NO_COINCIDE, DIAGNOSTICO_NO_RELACIONADO).*/
-  listarConIa(cargaId: string): Observable<RegistroValidacion[]> {
-    const params = new HttpParams()
-      .set('carga_id', cargaId)
-      .set('format', 'json')
-      .set('incluir_ia', 'true');
-    return this.http
-      .get<{ total: number; items: RegistroValidacion[] }>(`${this.baseUrl}/export`, {
-        params,
-      })
-      .pipe(map((r) => r.items ?? []));
-  }
-
   resumen(cargaId?: string): Observable<ResumenValidaciones> {
     const params = cargaId ? { carga_id: cargaId } : undefined;
     return this.http.get<ResumenValidaciones>(`${this.baseUrl}/resumen`, { params });
@@ -78,7 +60,7 @@ export class ValidacionesApi {
     });
   }
 
-  /** Descarga CSV completo con enriquecimiento IA (incluir_ia=true). */
+  /** Descarga CSV completo con flags persistidos (DIAG + CODIGO). */
   exportarCompleto(cargaId?: string): Observable<Blob> {
     const params = cargaId ? new HttpParams().set('carga_id', cargaId) : undefined;
     return this.http.get(`${this.baseUrl}/export/completo`, {
@@ -101,10 +83,6 @@ export class ValidacionesApi {
   revalidar(id: number | string): Observable<RegistroValidacion> {
     return this.http.post<RegistroValidacion>(`${this.baseUrl}/${id}/revalidar`, {});
   }
-
-  auditar(id: number | string): Observable<RespuestaInferencia> {
-    return this.http.post<RespuestaInferencia>(`${this.baseUrl}/${id}/auditar`, {});
-  }
 }
 
 @Injectable({
@@ -119,11 +97,5 @@ export class HealthApi {
 
   meta(): Observable<RespuestaMeta> {
     return this.http.get<RespuestaMeta>(`${environment.apiUrl}/meta`);
-  }
-
-  inferenciaStatus(): Observable<RespuestaEstadoInferencia> {
-    return this.http.get<RespuestaEstadoInferencia>(
-      `${environment.apiUrl}/inferencia/status`
-    );
   }
 }

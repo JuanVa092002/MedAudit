@@ -1,7 +1,6 @@
 # Security
 
-Módulo transversal de seguridad del proyecto **Auditor Médico - Capstone
-Project**.
+Módulo transversal de seguridad del proyecto **Auditor Médico - Capstone Project**.
 
 Este módulo concentra las medidas de seguridad aplicables a los diferentes
 componentes del sistema, principalmente **Frontend** y **Backend**, y establece
@@ -23,5 +22,3 @@ Implementar una capa de seguridad transversal que permita:
 - Mantener trazabilidad de eventos relevantes del sistema.
 - Aplicar configuraciones de seguridad consistentes entre ambientes.
 - Integrar controles de seguridad con Frontend y Backend.
-
----

@@ -7,6 +7,8 @@ class RespuestaBanderas(BaseModel):
     cantidad_discordante: bool = False
     no_facturado: bool = False
     sin_soporte_clinico: bool = False
+    diagnostico_no_relacionado: bool = False
+    codigo_no_coincide: bool = False
 
 
 class RegistroValidacion(BaseModel):
@@ -21,7 +23,11 @@ class RegistroValidacion(BaseModel):
     CANTIDAD_DISCORDANTE: int = Field(0, description="0 o 1, como en el CSV")
     NO_FACTURADO: int = 0
     SIN_SOPORTE_CLINICO: int = 0
+    DIAGNOSTICO_NO_RELACIONADO: int = 0
+    CODIGO_NO_COINCIDE: int = 0
     VALIDADO: int = 1
+    justificacion: str | None = None
+    accion_recomendada: str | None = None
 
     # Banderas anidadas (cómodas para la UI)
     flags: RespuestaBanderas
@@ -75,6 +81,7 @@ class RegistroValidacion(BaseModel):
 
     # Ayudas derivadas para la UI (opcional)
     alerta_principal: str | None = None
+    alertas: str | None = None
     severidad: str | None = None
 
     model_config = {"from_attributes": True}

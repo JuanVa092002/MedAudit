@@ -58,6 +58,27 @@
   }
 }
 
+.completed-badge--processing {
+  border-color: #c5ddd9;
+  background: #eef7f5;
+  color: #2a6f68;
+}
+
+.stage-spinner-inline {
+  width: 12px;
+  height: 12px;
+  border: 2px solid rgba(42, 111, 104, 0.25);
+  border-top-color: #2a6f68;
+  border-radius: 50%;
+  animation: result-spin 0.7s linear infinite;
+}
+
+@keyframes result-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .audit-meta {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

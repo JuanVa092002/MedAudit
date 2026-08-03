@@ -6,7 +6,6 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from sqlalchemy.orm import Session
 
 from app.core.database import obtener_sesion_bd
-from app.ml.service import servicio_modelos
 from app.schemas.validacion import (
     RespuestaListaValidaciones,
     ResumenValidaciones,
@@ -96,7 +95,7 @@ def _aplicar_orden(records: list[dict], orden: list[str]) -> None:
 _ALERTAS_SEVERIDAD: list[tuple[str, str]] = [
     ("NO_FACTURADO", "ALTA"),
     ("SIN_SOPORTE_CLINICO", "ALTA"),
-    ("CODIGO_NO_COINCIDE", "ALTA"),
+    ("CODIGO_NO_COINCIDE", "MEDIA"),
     ("CANTIDAD_DISCORDANTE", "MEDIA"),
     ("DIAGNOSTICO_NO_RELACIONADO", "MEDIA"),
 ]
@@ -131,7 +130,10 @@ def listar_validaciones(
     eps: str | None = None,
     alerta: str | None = Query(
         None,
-        description="NO_FACTURADO | SIN_SOPORTE_CLINICO | CANTIDAD_DISCORDANTE | CONSISTENTE | INCONSISTENTE",
+        description=(
+            "NO_FACTURADO | SIN_SOPORTE_CLINICO | CANTIDAD_DISCORDANTE | "
+            "DIAGNOSTICO_NO_RELACIONADO | CODIGO_NO_COINCIDE | CONSISTENTE | INCONSISTENTE"
+        ),
     ),
     severidad: str | None = Query(None, description="ALTA | MEDIA | NINGUNA"),
     db: Session = Depends(obtener_sesion_bd),
@@ -163,24 +165,36 @@ def listar_validaciones(
 
 @router.get("/resumen", response_model=ResumenValidaciones)
 def resumen_validaciones(
-    carga_id: str | None = None,
+    carga_id: str | None = Query(
+        None,
+        description="Si se omite, agrega KPIs de TODAS las cargas (dashboard). "
+        "Si se indica, limita a esa carga.",
+    ),
     db: Session = Depends(obtener_sesion_bd),
 ) -> ResumenValidaciones:
     return obtener_resumen(db, carga_id=carga_id)
 
 
+def _preparar_registros_export(records: list[dict]) -> None:
+    """Usa flags ya persistidos en BD; sintetiza alertas/severidad para CSV/JSON."""
+    for rec in records:
+        rec.pop("flags", None)
+        # Compatibilidad: list schema usa alertas; export prioriza síntesis desde binarios.
+        if "DIAGNOSTICO_NO_RELACIONADO" not in rec:
+            rec["DIAGNOSTICO_NO_RELACIONADO"] = 0
+        if "CODIGO_NO_COINCIDE" not in rec:
+            rec["CODIGO_NO_COINCIDE"] = 0
+    _sintetizar_alertas_y_severidad(records)
+    _aplicar_orden(records, ORDEN_COLUMNAS_EXPORT)
+
+
 def _construir_csv_validaciones(records: list[dict]) -> StreamingResponse:
     """Serializa registros a CSV descargable con columnas ordenadas.
 
-    El enriquecimiento IA (DIAGNOSTICO_NO_RELACIONADO, CODIGO_NO_COINCIDE,
-    justificacion, accion_recomendada) se aplica siempre a cada export.
+    Los flags DIAGNOSTICO_NO_RELACIONADO / CODIGO_NO_COINCIDE / justificacion
+    ya vienen persistidos tras el ETL + job pairwise; no se re-inferen aquí.
     """
-    for rec in records:
-        rec.pop("flags", None)
-
-    servicio_modelos.enriquecer_registros_con_ia(records)
-    _sintetizar_alertas_y_severidad(records)
-    _aplicar_orden(records, ORDEN_COLUMNAS_EXPORT)
+    _preparar_registros_export(records)
 
     filename = "validaciones_completas_ia.csv"
     if not records:
@@ -220,9 +234,8 @@ def exportar_validaciones(
 ):
     """
     Exportación masiva para Power BI, Looker, Data Studio o notebooks ML.
-    Mismos filtros que GET /validaciones, sin paginación. Cada fila siempre
-    se enriquece con las etiquetas IA (DIAGNOSTICO_NO_RELACIONADO,
-    CODIGO_NO_COINCIDE, justificacion, accion_recomendada).
+    Mismos filtros que GET /validaciones, sin paginación. Lee flags ya
+    persistidos (DIAG determinístico + CODIGO exacto/pairwise).
     """
     rows = listar_todas_validaciones(
         db,
@@ -241,11 +254,7 @@ def exportar_validaciones(
     records = [r.model_dump() for r in convertir_a_lista(rows)]
 
     if format == "json":
-        for rec in records:
-            rec.pop("flags", None)
-        servicio_modelos.enriquecer_registros_con_ia(records)
-        _sintetizar_alertas_y_severidad(records)
-        _aplicar_orden(records, ORDEN_COLUMNAS_EXPORT)
+        _preparar_registros_export(records)
         return JSONResponse(
             content={"total": len(records), "items": records},
             headers={"Content-Disposition": "attachment; filename=validaciones.json"},
@@ -263,7 +272,7 @@ def exportar_validaciones_completas(
     db: Session = Depends(obtener_sesion_bd),
 ):
     """
-    Descarga en CSV toda la data ya validada (post-ETL), con enriquecimiento IA:
+    Descarga en CSV toda la data ya validada (post-ETL), con flags persistidos:
     DIAGNOSTICO_NO_RELACIONADO, CODIGO_NO_COINCIDE, justificacion y
     accion_recomendada.
     """

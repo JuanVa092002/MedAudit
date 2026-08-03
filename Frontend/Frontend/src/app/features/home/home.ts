@@ -39,18 +39,11 @@ export class Home implements OnInit {
 
   recentCargas: RespuestaCarga[] = [];
   apiStatus: 'ok' | 'error' | 'pending' = 'pending';
-  mlStatus: 'ok' | 'error' | 'pending' = 'pending';
   dataStatus: 'ok' | 'error' | 'pending' = 'pending';
 
   ngOnInit(): void {
     this.healthApi.salud().pipe(catchError(() => of(null))).subscribe((salud) => {
       this.apiStatus = salud?.status === 'ok' ? 'ok' : 'error';
-    });
-
-    this.healthApi.inferenciaStatus().pipe(catchError(() => of(null))).subscribe((inferencia) => {
-      const dlOk = Boolean(inferencia?.dl?.disponible);
-      const mlOk = Boolean(inferencia?.ml?.disponible);
-      this.mlStatus = dlOk || mlOk ? 'ok' : 'error';
     });
 
     this.validacionesApi.resumen().pipe(catchError(() => of(null))).subscribe((resumen) => {

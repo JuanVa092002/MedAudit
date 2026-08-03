@@ -14,4 +14,6 @@ export class MetricCard {
   @Input() variant: 'default' | 'success' | 'warning' | 'danger' = 'default';
   /** Valor largo en una sola línea con tipografía ajustada (montos COP). */
   @Input() nowrap = false;
+  /** Muestra shimmer en lugar del valor (evita confundir 0 / — con dato real). */
+  @Input() loading = false;
 }
