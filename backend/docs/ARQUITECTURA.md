@@ -1,148 +1,42 @@
-# Arquitectura del sistema
+# Arquitectura
 
-Vista general para entender el flujo sin leer código.
+La IPS compara **prefactura** vs **historia clínica**. El sistema unifica esos datos, calcula inconsistencias y las expone por API.
 
-## Problema que resuelve
-
-La IPS necesita comprobar que lo facturado en la **prefactura** coincide con lo registrado en la **historia clínica** (HC). Hoy eso se hace manualmente y genera errores costosos.
-
-El sistema:
-
-1. Recibe archivos CSV de la IPS (o usa el dataset unificado ya procesado).
-2. Unifica HC + prefactura + paciente + atención en un solo registro por línea.
-3. Calcula banderas de inconsistencia (`NO_FACTURADO`, `CANTIDAD_DISCORDANTE`, etc.).
-4. Expone todo vía API para dashboard, BI y modelos ML/DL.
-
-## Diagrama de flujo
+## Flujo
 
 ```text
-┌─────────────────────────────────────────────────────────────────┐
-│                         USUARIO IPS                              │
-│              (cajera / auditor — no técnico)                     │
-└───────────────┬─────────────────────────────┬───────────────────┘
-                │ sube CSV                     │ consulta / corrige
-                ▼                              ▼
-┌───────────────────────┐          ┌─────────────────────────────┐
-│   FRONTEND (futuro)   │◄────────►│      BACKEND FastAPI          │
-│   Dashboard, upload   │   REST   │  app/                         │
-└───────────────────────┘          │                               │
-                                   │  api/v1/     → HTTP            │
-                                   │  services/   → ETL, reglas     │
-                                   │  ml/         → inferencia      │
-                                   │  models/     → SQLite          │
-                                   └───────────┬───────────────────┘
-                                               │
-                    ┌──────────────────────────┼──────────────────────────┐
-                    ▼                          ▼                          ▼
-           ┌──────────────┐          ┌─────────────────┐        ┌─────────────────┐
-           │   SQLite     │          │  ML / DL        │        │  BI (Power BI,  │
-           │ auditoria.db │          │  (adapters)     │        │  Looker, Excel) │
-           └──────────────┘          └─────────────────┘        └─────────────────┘
+CSV IPS ──POST /cargas──► ETL ──► BD (Postgres / SQLite)
+                                      │
+Dataset unificado (seed) ─────────────┘
+                                      │
+                    GET /validaciones (+ export con IA)
+                                      │
+                         Frontend / BI / ML
 ```
 
-## Flujo de datos
+1. Carga CSV crudos (o seed del unificado si la BD está vacía).
+2. ETL → mismo formato que `datos_unificados_validaciones.csv`.
+3. Reglas + IA marcan alertas por línea.
+4. API para dashboard, export y BI.
 
-### Arranque (desarrollo / demo)
+## Capas
 
-```text
-others/data/datos_unificados_validaciones.csv
-        │
-        ▼  seed automático (si BD vacía)
-   SQLite (validaciones)
-        │
-        ▼
-   GET /api/v1/validaciones
-```
+| Capa | Dónde | Qué hace |
+|------|-------|----------|
+| HTTP | `app/api/v1/` | Rutas |
+| Contratos | `app/schemas/` | JSON (Pydantic) |
+| Negocio | `app/services/` | ETL, reglas, enriquecimiento |
+| Persistencia | `app/models/` + `core/database.py` | Tablas |
+| IA | `app/ml/` | Knowledge CIE-10/CUPS + pairwise CUPS |
 
-### Carga nueva desde la IPS
+La lógica de negocio no vive en los routers.
 
-```text
-Cajera sube 4–5 CSV  →  POST /api/v1/cargas
-        │
-        ▼  BackgroundTasks
-   ETL (app/services/etl.py)
-        │
-        ▼  mismo formato que datos_unificados_validaciones.csv
-   SQLite (nueva carga activa)
-        │
-        ▼
-   API lista para Frontend / BI / ML
-```
+## Granularidad
 
-## Capas del backend
+| Concepto | Significado |
+|----------|-------------|
+| Línea | Una fila HC ± prefactura (lo que devuelve la API) |
+| Atención | Agrupa por `id_atencion` (el frontend agrupa) |
+| Carga | Un upload = un `carga_id` |
 
-| Capa | Carpeta | Responsabilidad |
-|------|---------|-----------------|
-| HTTP | `app/api/v1/` | Rutas, validación de request, códigos HTTP |
-| Contratos | `app/schemas/` | Forma exacta del JSON (Pydantic) |
-| Negocio | `app/services/` | ETL, reglas, consultas, resúmenes, plantillas de justificación |
-| Persistencia | `app/models/` + `app/core/database.py` | Tablas SQLAlchemy |
-| Conocimiento clínico | `app/ml/knowledge.py` | Relación CIE-10↔CUPS determinística (decide DIAGNOSTICO_NO_RELACIONADO) |
-| ML / DL | `app/ml/` | Adapters DL (RoBERTa, BETO, DistilBERT…), cross-encoder pairwise CUPS (`retrieval_cups/`), enriquecimiento IA del export |
-
-Regla: **la lógica de negocio no vive en los endpoints**. Los routers solo delegan a `services/`.
-
-## Endpoints por actor
-
-| Actor | Endpoints principales |
-|-------|----------------------|
-| Frontend dashboard | `GET /validaciones/resumen`, `GET /validaciones` |
-| Frontend upload | `POST /cargas`, `POST /cargas/unificado`, `GET /cargas/{id}` |
-| Frontend export IA | `GET /validaciones/export`, `/export/completo` |
-| ML entrenamiento | `GET /validaciones/export?format=csv` |
-| BI | `GET /validaciones/export?format=csv` |
-| Monitoreo | `GET /health` |
-
-Contrato completo e interactivo → http://localhost:8000/docs
-
-## Granularidad de los datos
-
-| Concepto | En el CSV / API |
-|----------|-----------------|
-| **Registro / línea** | Una fila = un detalle HC ± línea de prefactura |
-| **Atención** | Agrupación por `id_atencion` (varias líneas) |
-| **Carga** | Un upload IPS = un `carga_id` |
-
-El mockup de Frontend puede mostrar por **atención**; la API devuelve por **línea**. El frontend agrupa con `id_atencion`.
-
-## Persistencia local
-
-| Ruta | Qué guarda |
-|------|------------|
-| `storage/auditoria.db` | Cargas, validaciones |
-| `storage/uploads/{carga_id}/` | CSV crudos subidos |
-
-En producción (Render) el filesystem es efímero → migrar a Postgres u otro almacenamiento persistente.
-
-## Integración ML/DL (sin romper la API)
-
-```text
-PuertoModeloDl (app/ml/port.py)
-        ▲
-        │ implementan
-   adapters/ (RoBERTa, BETO, DistilBERT, BERT español, dummy_ml)
-        ▲
-        │ usa (registry + service)
-   service.py  →  enriquecer_registros_con_ia()
-        ▲
-        │ expone
-   api/v1/validaciones.py → export con IA
-```
-
-### Enriquecimiento IA del export
-
-El endpoint `GET /api/v1/validaciones/export` enriquece siempre cada fila con etiquetas
-**multi-label** a partir de las 5 inconsistencias binarias (3 estructurales de `rules.py` +
-2 semánticas: la capa de conocimiento `knowledge.py` para DIAGNOSTICO_NO_RELACIONADO y el
-cross-encoder pairwise `retrieval_cups/compositor.py` para CODIGO_NO_COINCIDE). La columna `alertas`
-lista las etiquetas activas y `severidad` toma la más crítica (sin cargar el modelo RoBERTa
-zero-shot en este flujo, que es masivo). El compositor de justificación/acción
-(`_componer_auditoria_multilabel`) describe las inconsistencias sin afirmación clínica absoluta.
-
-### Capa de conocimiento determinística
-
-`app/ml/knowledge.py` decide la relación diagnóstico CIE-10 ↔ procedimiento CUPS sin DL:
-mapea capítulos CIE-10 y grupos CUPS a familias clínicas y emite `RELACIONADO` /
-`NO_RELACIONADO` / `SIN_EVIDENCIA`. Es la fuente de `DIAGNOSTICO_NO_RELACIONADO` en el
-enriquecimiento del export; el RoBERTa (coseno) queda solo como evidencia informativa en el
-evidencia coseno del clasificador Zero-Shot (scripts/evaluación).
+Contrato interactivo → http://localhost:8000/docs

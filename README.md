@@ -1,125 +1,69 @@
 # Auditor Médico Basado en IA — Capstone Samsung
 
-Sistema para que una IPS valide **historia clínica vs prefactura**, detecte inconsistencias y apoye la auditoría con reglas y modelos ML/DL.
+Sistema para validar **historia clínica vs prefactura**, detectar inconsistencias y apoyar la auditoría con reglas + ML/DL.
 
-## Empieza aquí (5 minutos)
-
-**→ [EMPEZA_AQUI.md](EMPEZA_AQUI.md)** — setup en un comando (Windows, Linux, WSL).
-
-| SO | Comando en `backend/` |
-|----|------------------------|
-| Linux / WSL / Git Bash | `bash scripts/setup.sh` |
-| Windows PowerShell | `powershell -ExecutionPolicy Bypass -File scripts\setup.ps1` |
-| Universal | `uv run python -m app.ml.scripts.setup_equipo` |
-
-Los pesos de modelos **no van en Git** (~2 GB). Cada dev los descarga con el script.
-
-| Paso | Qué hacer |
-|------|-----------|
-| 1 | Setup con la tabla de arriba |
-| 2 | Revisa [backend/docs/ARQUITECTURA.md](backend/docs/ARQUITECTURA.md) |
-| 3 | Explora Swagger → http://localhost:8000/docs |
-
-## Estructura del repositorio
-
-```text
-Capstone_Project/
-├── README.md                 ← Estás aquí
-├── EMPEZA_AQUI.md            ← Setup backend + frontend en 5 min
-├── backend/                  ← API FastAPI (MVP listo)
-│   ├── README.md             ← Cómo correr y consumir la API
-│   ├── STRUCTURE.md          ← Mapa del código
-│   └── docs/                 ← Arquitectura, datos, decisiones, roadmap
-├── Frontend/Frontend/        ← UI Angular (dashboard, upload, auditoría)
-└── others/
-    ├── data/                 ← Dataset oficial unificado
-    └── data_entregada_IPS/   ← Solo referencia: estructura de carga IPS
-```
-
-## Equipo y responsabilidades
-
-| Rol | Qué construye | Documentación clave |
-|-----|---------------|-------------------|
-| **Backend** | API, ETL, persistencia, contratos ML | [backend/README.md](backend/README.md), [backend/docs/README.md](backend/docs/README.md) |
-| **Frontend** | UI para auditor (dashboard, upload, detalle) | [Frontend/Frontend/README.md](Frontend/Frontend/README.md) |
-| **ML / DL** | Modelos de detección de inconsistencias | [backend/app/ml/README.md](backend/app/ml/README.md) |
-| **Data / BI** | Looker Studio, Reportes, Calidad y transformación de datos IPS | [others/data/README.md](others/data/README.md) |
-| **Cybersecurity / PM** | Seguridad, gestión de riesgos, alcance | [Security/README.md](Security/README.md) |
-
-## Arranque rápido (backend + frontend)
+## Arranque
 
 **Backend** (puerto 8000):
 
 ```bash
 cd backend
-bash scripts/setup.sh
+bash scripts/setup.sh          # Linux / WSL / Git Bash
+# powershell -ExecutionPolicy Bypass -File scripts\setup.ps1   # Windows
 uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
-**Frontend** (puerto 4200; en otra terminal):
+**Frontend** (puerto 4200):
 
 ```bash
 cd Frontend/Frontend
-npm install
-npm start
+npm install && npm start
 ```
 
 | Recurso | URL |
 |---------|-----|
-| App Angular | http://localhost:4200 |
-| App en Vercel (producción) | https://auditor-medico-kamui.vercel.app |
-| Swagger (contrato API) | http://localhost:8000/docs |
-| Health check | http://localhost:8000/health |
-| Metadata | http://localhost:8000/api/v1/meta |
+| App | http://localhost:4200 |
+| Producción (Vercel) | https://auditor-medico-kamui.vercel.app |
+| Swagger | http://localhost:8000/docs |
+| Health | http://localhost:8000/health |
 
-Al primer arranque, si la base está vacía, se carga `others/data/datos_unificados_validaciones.csv`.
+Los pesos de modelos (~GB) **no van en Git**. El setup los descarga; sin ellos el export con IA degrada a reglas exactas.
 
-**Base de datos:** por defecto el backend usa Neon Postgres (`DATABASE_URL` en `backend/.env`). Puedes volver a SQLite local descomentando la URL `sqlite:///...` en ese archivo.
+Por defecto usa Neon Postgres (`DATABASE_URL` en `backend/.env`). Para SQLite local, descomenta la URL `sqlite:///...` en ese archivo.
 
-Guía completa → [backend/docs/DEPLOY_PRODUCCION.md](backend/docs/DEPLOY_PRODUCCION.md)
+## Estructura
 
-### Variables en Vercel (Settings → Environment Variables)
-
-| Variable | Cuándo | Ejemplo |
-|----------|--------|---------|
-| `API_URL` | Al tener URL AWS | `https://api.tudominio.com/api/v1` |
-| `HEALTH_URL` | Opcional | `https://api.tudominio.com/health` |
-
-### Variables en AWS (backend / Docker)
-
-| Variable | Valor |
-|----------|-------|
-| `CORS_ORIGINS` | `https://auditor-medico-kamui.vercel.app,http://localhost:4200` |
-| `DATABASE_URL` | Postgres (Supabase/Neon), no SQLite |
-| Imagen | `ghcr.io/team-kamui/medic-auditor-api` (CI en push a `main` si cambia `backend/`) |
-
-El monorepo incluye `vercel.json` en la raíz (build en `Frontend/Frontend/`). Cada push a `main` redeploya el frontend si Git está conectado en Vercel.
-
-## Datos: regla de oro
-
-| Carpeta | ¿Es data del sistema? | Uso |
-|---------|----------------------|-----|
-| `others/data/datos_unificados_validaciones.csv` | **Sí** | Seed, API, BI, ML — única fuente de verdad |
-| `others/data_entregada_IPS/` | **No** | Solo ver qué columnas traen los CSV que sube la cajera |
-
-Más detalle → [backend/docs/DATOS.md](backend/docs/DATOS.md).
-
-## Tests
-
-```bash
-cd backend
-uv run pytest
+```text
+├── backend/                 API FastAPI + ML
+├── Frontend/Frontend/       UI Angular
+├── others/data/             Dataset oficial (seed)
+└── others/data_entregada_IPS/   Solo referencia de columnas al subir CSV
 ```
 
-## Índice de documentación
+## Datos
 
-| Documento | Contenido |
-|-----------|-----------|
-| [backend/docs/ARQUITECTURA.md](backend/docs/ARQUITECTURA.md) | Flujo end-to-end y componentes |
-| [backend/docs/DATOS.md](backend/docs/DATOS.md) | Datasets, columnas clave, reglas |
-| [backend/docs/DECISIONES.md](backend/docs/DECISIONES.md) | Por qué se eligió cada cosa |
-| [backend/docs/ROADMAP.md](backend/docs/ROADMAP.md) | Qué falta por hacer |
-| [backend/README.md](backend/README.md) | Endpoints, ejemplos, consumidores |
-| [backend/STRUCTURE.md](backend/STRUCTURE.md) | Mapa del código backend |
-| [others/data/README.md](others/data/README.md) | Dataset unificado oficial |
-| [others/data_entregada_IPS/README.md](others/data_entregada_IPS/README.md) | Formato de archivos de carga IPS |
+| Archivo | Uso |
+|---------|-----|
+| `others/data/datos_unificados_validaciones.csv` | **Fuente de verdad** — seed, API, BI, ML |
+| `others/data_entregada_IPS/` | Estructura de los CSV que sube la IPS — **no es data del sistema** |
+
+## Producción
+
+- Frontend: Vercel (`API_URL` → URL de la API)
+- Backend: imagen `ghcr.io/team-kamui/medic-auditor-api` (CI en push a `main` si cambia `backend/`)
+- Guía: [backend/docs/DEPLOY_PRODUCCION.md](backend/docs/DEPLOY_PRODUCCION.md)
+
+## Docs
+
+| Doc | Contenido |
+|-----|-----------|
+| [backend/README.md](backend/README.md) | Cómo correr la API y endpoints |
+| [backend/docs/ARQUITECTURA.md](backend/docs/ARQUITECTURA.md) | Flujo del sistema |
+| [backend/docs/DATOS.md](backend/docs/DATOS.md) | Qué CSV usar |
+| [backend/docs/DEPLOY_PRODUCCION.md](backend/docs/DEPLOY_PRODUCCION.md) | Deploy EC2 + Vercel |
+| [backend/app/ml/README.md](backend/app/ml/README.md) | Enriquecimiento IA |
+| [others/data/README.md](others/data/README.md) | Dataset unificado |
+
+```bash
+cd backend && uv run pytest
+```
