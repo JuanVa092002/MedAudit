@@ -12,7 +12,7 @@ export function inspeccionarCsv(texto: string): VistaCsv {
   let entreComillas = false;
   let lineaConDatos = false;
   let enCabecera = true;
-  const separadores: Record<string, number> = { ',': 0, ';': 0, '\t': 0 };
+  const separadores: Record<string, number> = { ',': 0, ';': 0, '\t': 0, '|': 0 };
 
   const cerrarLinea = (): void => {
     if (!lineaConDatos) {

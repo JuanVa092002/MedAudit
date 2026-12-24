@@ -71,6 +71,13 @@
           }
         </section>
 
+        @if (r.advertencia_codigo) {
+          <section>
+            <h3>Aviso de catálogo</h3>
+            <p>{{ r.advertencia_codigo }} No cuenta como hallazgo: la IPS usa este código así de forma habitual.</p>
+          </section>
+        }
+
         <section>
           <h3>La atención</h3>
           <dl>

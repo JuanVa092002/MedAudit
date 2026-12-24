@@ -18,6 +18,7 @@ import { formatViewerDate } from '@/app/core/utils/date-time';
 import { normalizarAtencion } from '@/app/core/utils/atencion';
 import { ALERTAS } from '@core/labels/alertas';
 import { CargasApi } from '@core/services/cargas-api';
+import { SesionService } from '@core/services/sesion';
 import { TemaService } from '@core/services/tema';
 
 interface Comando {
@@ -42,6 +43,7 @@ export class Palette {
   private readonly router = inject(Router);
   private readonly cargasApi = inject(CargasApi);
   private readonly tema = inject(TemaService);
+  private readonly sesion = inject(SesionService);
 
   readonly abierta = model(false);
 
@@ -80,8 +82,10 @@ export class Palette {
       { id: 'nueva', texto: 'Nueva auditoría', icono: Plus, ejecutar: ir(['/audit/new']) },
       { id: 'inicio', texto: 'Ir a Inicio', icono: House, ejecutar: ir(['/home']) },
       { id: 'auditorias', texto: 'Ir a Auditorías', icono: FileClock, ejecutar: ir(['/audit/history']) },
-      { id: 'analytics', texto: 'Ir a Analytics', icono: ChartColumn, ejecutar: ir(['/analytics']) },
     ];
+    if (this.sesion.perfil()?.analytics) {
+      todos.push({ id: 'analytics', texto: 'Ir a Analytics', icono: ChartColumn, ejecutar: ir(['/analytics']) });
+    }
     todos.push({ id: 'tema', texto: 'Cambiar tema claro u oscuro', icono: SunMoon, ejecutar: () => this.tema.alternar() });
 
     if (activa) {

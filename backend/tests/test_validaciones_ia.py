@@ -93,7 +93,7 @@ def test_enriquecer_diagnostico_no_relacionado_justificacion_acortada():
     assert fila["DIAGNOSTICO_NO_RELACIONADO"] == 1
     assert fila["VALIDADO"] == 0
     just = fila["justificacion"]
-    assert "No existe relacion clinica esperada" in just
+    assert "No existe relación clínica esperada" in just
     assert "CUPS ('881332')" in just
     assert "CIE-10 M54" in just
     assert "ACCION" not in just
@@ -217,7 +217,7 @@ def test_orden_justificacion_alineado_con_alertas():
     assert alertas == esperadas
     assert "no aparece en la prefactura" in justs[alertas.index("NO_FACTURADO")]
     assert "Cantidad realizada" in justs[alertas.index("CANTIDAD_DISCORDANTE")]
-    assert "relacion clinica" in justs[alertas.index("DIAGNOSTICO_NO_RELACIONADO")]
+    assert "relación clínica" in justs[alertas.index("DIAGNOSTICO_NO_RELACIONADO")]
     assert "812200" in justs[alertas.index("DIAGNOSTICO_NO_RELACIONADO")]
 
 
@@ -279,7 +279,7 @@ def test_sintetizar_alertas_codigo_no_coincide():
     _sintetizar_alertas_y_severidad(recs)
     f = recs[0]
     assert f["alertas"] == "CODIGO_NO_COINCIDE"
-    assert f["severidad"] == "MEDIA"
+    assert f["severidad"] == "ALTA"
 
 
 def test_sintetizar_alertas_cantidad_discordante():
@@ -312,4 +312,4 @@ def test_sintetizar_alertas_multiples_y_severidad_alta_prioritaria():
     assert "CODIGO_NO_COINCIDE" in f["alertas"]
     assert "CANTIDAD_DISCORDANTE" in f["alertas"]
     assert "DIAGNOSTICO_NO_RELACIONADO" in f["alertas"]
-    assert f["severidad"] == "MEDIA"
+    assert f["severidad"] == "ALTA"

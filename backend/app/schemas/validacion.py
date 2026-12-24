@@ -9,6 +9,20 @@ class RespuestaBanderas(BaseModel):
     sin_soporte_clinico: bool = False
     diagnostico_no_relacionado: bool = False
     codigo_no_coincide: bool = False
+    incompatible_sexo: bool = False
+
+
+class CobroSinSoporte(BaseModel):
+    cups: str
+    procedimiento: str
+    cobros: int
+    valor: float
+
+
+class AdvertenciaCodigo(BaseModel):
+    cups: str
+    detalle: str
+    filas: int
 
 
 class RegistroValidacion(BaseModel):
@@ -25,6 +39,9 @@ class RegistroValidacion(BaseModel):
     SIN_SOPORTE_CLINICO: int = 0
     DIAGNOSTICO_NO_RELACIONADO: int = 0
     CODIGO_NO_COINCIDE: int = 0
+    INCOMPATIBLE_SEXO: int = 0
+    advertencia_codigo: str | None = None
+    valor_estimado: float = 0.0
     VALIDADO: int = 1
     justificacion: str | None = None
     accion_recomendada: str | None = None
@@ -106,6 +123,10 @@ class ResumenValidaciones(BaseModel):
     total_atenciones_con_alerta: int
     pct_validado: float
     valor_inconsistencias: float = 0.0
+    valor_no_facturado_estimado: float = 0.0
+    no_facturado_sin_tarifa: int = 0
+    cobros_sin_soporte: list[CobroSinSoporte] = Field(default_factory=list)
+    advertencias_codigo: list[AdvertenciaCodigo] = Field(default_factory=list)
     carga_activa: str | None = None
     por_estado: dict[str, int]
     por_flag: dict[str, int]

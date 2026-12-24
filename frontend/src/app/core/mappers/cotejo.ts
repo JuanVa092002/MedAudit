@@ -12,7 +12,7 @@ export interface Cotejo {
   soloHistoria: number;
   /** Cobrado en la prefactura, ausente en la historia clínica. */
   soloPrefactura: number;
-  /** Está en ambas partes, pero difiere en cantidad, código o diagnóstico. */
+  /** Está en ambas partes, pero tiene algún hallazgo (cantidad, código, soporte, diagnóstico o sexo). */
   conDiferencias: number;
   /** Está en ambas partes y sin hallazgos. */
   cuadran: number;

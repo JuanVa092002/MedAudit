@@ -4,6 +4,7 @@ import {
   ChartColumn,
   FileClock,
   House,
+  LogOut,
   LucideAngularModule,
   Moon,
   Plus,
@@ -12,6 +13,7 @@ import {
 } from 'lucide-angular';
 
 import { SaludService } from '@core/services/salud';
+import { SesionService } from '@core/services/sesion';
 import { TemaService } from '@core/services/tema';
 
 @Component({
@@ -23,15 +25,18 @@ import { TemaService } from '@core/services/tema';
 export class Topbar {
   protected readonly salud = inject(SaludService);
   protected readonly tema = inject(TemaService);
+  protected readonly sesion = inject(SesionService);
 
   readonly buscar = output<void>();
 
-  protected readonly iconos = { Moon, Plus, Search, Sun };
+  protected readonly iconos = { LogOut, Moon, Plus, Search, Sun };
 
   protected readonly secciones = [
     { ruta: '/home', texto: 'Inicio', icono: House },
     { ruta: '/audit/history', texto: 'Auditorías', icono: FileClock },
-    { ruta: '/analytics', texto: 'Analytics', icono: ChartColumn },
+    ...(this.sesion.perfil()?.analytics
+      ? [{ ruta: '/analytics', texto: 'Analytics', icono: ChartColumn }]
+      : []),
   ];
 
   protected readonly teclaAtajo = /Mac|iPhone|iPad/.test(navigator.userAgent) ? '⌘K' : 'Ctrl K';

@@ -107,7 +107,7 @@ export abstract class DetalleBase {
       codigo,
       etiqueta: etiquetaAlerta(codigo),
       severidad: severidadAlerta(codigo),
-      justificacion: (justificaciones[i] ?? justificaciones[0] ?? '').replace(/^ALERTA:\s*/i, ''),
+      justificacion: (justificaciones[i] ?? justificaciones[0] ?? '').replace(/^ALERTA( CR[IÍ]TICA)?:\s*/i, ''),
       accion: acciones[i] ?? acciones[0] ?? '',
     }));
   });

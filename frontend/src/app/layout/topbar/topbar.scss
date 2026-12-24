@@ -189,3 +189,10 @@
     display: inline-grid;
   }
 }
+
+/* Teléfonos angostos: la marca queda en el isotipo para que quepa «cerrar sesión». */
+@media (max-width: 370px) {
+  .marca span {
+    display: none;
+  }
+}

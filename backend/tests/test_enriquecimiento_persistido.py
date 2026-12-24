@@ -181,9 +181,9 @@ def test_pairwise_persiste_y_marca_ia_lista(db: Session, monkeypatch):
         )
 
     monkeypatch.setattr("app.ml.service.decidir", _decidir)
-    servicio_modelos._pairwise_model = object()
-    servicio_modelos._pairwise_tokenizer = object()
-    servicio_modelos._catalogo_cups = {}
+    monkeypatch.setattr(servicio_modelos, "_pairwise_model", object())
+    monkeypatch.setattr(servicio_modelos, "_pairwise_tokenizer", object())
+    monkeypatch.setattr(servicio_modelos, "_catalogo_cups", {})
 
     aplicar_flags_deterministicos(db, "carga-test")
     db.commit()

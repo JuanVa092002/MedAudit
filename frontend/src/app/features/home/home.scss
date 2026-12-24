@@ -193,6 +193,34 @@ dd {
   white-space: nowrap;
 }
 
+.diccionario {
+  grid-column: 1 / -1;
+
+  summary {
+    cursor: pointer;
+    margin-top: 8px;
+    font-weight: 600;
+  }
+
+  ul {
+    margin-top: 14px;
+  }
+
+  li {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 10px 0;
+    border-top: 1px solid var(--linea);
+    font-size: 0.9375rem;
+  }
+
+  li .num {
+    color: var(--tinta-2);
+    white-space: nowrap;
+  }
+}
+
 .recientes {
   grid-column: 1 / -1;
 

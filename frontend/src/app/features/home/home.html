@@ -53,6 +53,12 @@
               <dt>Facturado con hallazgos</dt>
               <dd class="num">{{ dinero(r.valor_inconsistencias) }}</dd>
             </div>
+            @if (r.valor_no_facturado_estimado) {
+              <div>
+                <dt>Sin facturar (estimado)</dt>
+                <dd class="num">{{ dinero(r.valor_no_facturado_estimado) }}</dd>
+              </div>
+            }
             <div>
               <dt>Atenciones con alerta</dt>
               <dd class="num">{{ n(r.total_atenciones_con_alerta) }} <small>de {{ n(r.total_atenciones) }}</small></dd>
@@ -74,7 +80,7 @@
   @let r = resumen()!;
 
   <div class="contenido cuerpo">
-    <section aria-labelledby="t-hallazgos" [class.completa]="!sinSoporte().length && !cargandoSoporte()">
+    <section aria-labelledby="t-hallazgos" [class.completa]="!sinSoporte().length">
       <h2 id="t-hallazgos">Qué está fallando</h2>
       <p class="nota-seccion">Un registro puede tener más de un hallazgo.</p>
 
@@ -98,16 +104,7 @@
       </p>
     </section>
 
-    @if (cargandoSoporte()) {
-      <section aria-busy="true">
-        <h2><span class="hueso" style="width: 70%"></span></h2>
-        <div class="espera">
-          @for (i of [1, 2, 3, 4, 5, 6]; track i) {
-            <span class="hueso"></span>
-          }
-        </div>
-      </section>
-    } @else if (sinSoporte().length) {
+    @if (sinSoporte().length) {
       <section aria-labelledby="t-soporte">
         <h2 id="t-soporte">Cobros sin soporte: {{ dinero(valorSinSoporte()) }}</h2>
         <p class="nota-seccion">Los procedimientos que más valor arriesgan si se radican así.</p>
@@ -139,6 +136,29 @@
           Ver los {{ n(r.por_flag['SIN_SOPORTE_CLINICO']) }} cobros
           <lucide-icon [img]="iconos.ArrowRight" [size]="16" aria-hidden="true" />
         </a>
+      </section>
+    }
+
+    @if (advertencias().length) {
+      <section class="diccionario" aria-labelledby="t-diccionario">
+        <h2 id="t-diccionario">
+          {{ advertencias().length === 1 ? '1 código' : n(advertencias().length) + ' códigos' }}
+          de la prefactura no cuadran con CUPS
+        </h2>
+        <p class="nota-seccion">
+          No se cuentan como hallazgos porque la IPS los usa siempre igual. Conviene revisarlos antes de radicar.
+        </p>
+        <details>
+          <summary>Ver cuáles son</summary>
+          <ul>
+            @for (aviso of advertencias(); track $index) {
+              <li>
+                <span>{{ aviso.detalle }}</span>
+                <span class="num">{{ n(aviso.filas) }} {{ aviso.filas === 1 ? 'registro' : 'registros' }}</span>
+              </li>
+            }
+          </ul>
+        </details>
       </section>
     }
 

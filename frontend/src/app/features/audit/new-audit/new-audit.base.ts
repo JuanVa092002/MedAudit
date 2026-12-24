@@ -149,6 +149,10 @@ export abstract class NewAuditBase {
   }
 
   private inspeccionar(archivo: UploadedFile): void {
+    // Un Excel es binario: sus filas las cuenta el servidor.
+    if (archivo.extension === 'xlsx') {
+      return;
+    }
     void archivo.file.text().then(
       (texto) =>
         this.vistas.update((vistas) => ({ ...vistas, [archivo.type]: inspeccionarCsv(texto) })),

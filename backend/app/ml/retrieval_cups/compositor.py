@@ -135,7 +135,7 @@ def decidir(
         return Decision(
             codigo_no_coincide=1,
             justificacion=(
-                f"Contradicción explícita de atributo: el texto clinico '{texto}' "
+                f"Contradicción explícita de atributo: el texto clínico '{texto}' "
                 f"indica '{at.valor.lower()}' y el CUPS facturado "
                 f"'{codigo_cups_facturado}' ('{desc_corta}') indica "
                 f"'{ac.valor.lower()}' en la dimensión {dim}."
@@ -166,7 +166,7 @@ def decidir(
         return Decision(
             codigo_no_coincide=1,
             justificacion=(
-                f"El modelo semántico indica que el texto clinico '{texto}' no "
+                f"El modelo semántico indica que el texto clínico '{texto}' no "
                 f"describe el mismo procedimiento que el CUPS facturado "
                 f"'{codigo_cups_facturado}' ('{desc_corta}')."
             ),
@@ -181,7 +181,7 @@ def decidir(
     return Decision(
         codigo_no_coincide=0,
         justificacion=(
-            f"El texto clinico '{texto}' describe el mismo procedimiento que el "
+            f"El texto clínico '{texto}' describe el mismo procedimiento que el "
             f"CUPS facturado '{codigo_cups_facturado}' ('{desc_corta}') "
             f"(sin contradicción de atributos)."
         ),

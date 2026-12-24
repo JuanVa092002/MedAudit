@@ -25,6 +25,14 @@ class Configuracion(BaseSettings):
     storage_dir: Path = RAIZ_BACKEND / "storage"
     uploads_dir: Path = RAIZ_BACKEND / "storage" / "uploads"
 
+    # Acceso
+    sesion_horas: int = 12
+    # La documentación interactiva describe toda la API: apagada salvo que se pida.
+    docs_publicos: bool = False
+
+    # Clínica de demostración: vive en la base principal y es la única con semilla.
+    sembrar_demo: bool = True
+
     # Semilla inicial: siempre el CSV unificado en others/data/
     seed_csv_path: Path = CSV_UNIFICADO_OFICIAL
 

@@ -2,7 +2,7 @@ import { Directive, OnInit, computed, inject, signal } from '@angular/core';
 import { ArrowRight, CircleAlert, Plus, RotateCw } from 'lucide-angular';
 
 import { RespuestaCarga } from '@/app/models/api/carga';
-import { RegistroValidacion, ResumenValidaciones } from '@/app/models/api/validacion';
+import { ResumenValidaciones } from '@/app/models/api/validacion';
 import { iaCargaPendiente } from '@/app/core/mappers/audit-mapper';
 import { mapResumenToCotejo } from '@/app/core/mappers/cotejo';
 import { formatViewerDate, formatViewerDateTime } from '@/app/core/utils/date-time';
@@ -12,16 +12,6 @@ import { ALERTAS } from '@core/labels/alertas';
 import { CargasApi } from '@core/services/cargas-api';
 import { ValidacionesApi } from '@core/services/validaciones-api';
 import { environment } from '@/environments/environment';
-
-interface CobroSinSoporte {
-  cups: string;
-  procedimiento: string;
-  cobros: number;
-  valor: number;
-}
-
-/** Tope de la API por página; con más registros el ranking sería parcial. */
-const MAX_PAGINA = 1000;
 
 @Directive()
 export abstract class HomeBase implements OnInit {
@@ -39,16 +29,8 @@ export abstract class HomeBase implements OnInit {
   protected readonly estado = signal<'cargando' | 'ok' | 'vacio' | 'error'>('cargando');
   protected readonly resumen = signal<ResumenValidaciones | null>(null);
   protected readonly cargas = signal<RespuestaCarga[]>([]);
-  /** Registros descargados para el detalle; vacío si no caben en una página. */
-  protected readonly registros = signal<RegistroValidacion[]>([]);
-  protected readonly cargandoSoporte = signal(false);
-
-  /** Descarga solo lo que dibuja. */
-  protected readonly alertaDetalle: string = 'SIN_SOPORTE_CLINICO';
-
-  protected readonly sinSoporte = computed(() =>
-    this.agrupar(this.registros().filter((r) => r.SIN_SOPORTE_CLINICO === 1))
-  );
+  protected readonly sinSoporte = computed(() => this.resumen()?.cobros_sin_soporte ?? []);
+  protected readonly advertencias = computed(() => this.resumen()?.advertencias_codigo ?? []);
 
   protected readonly cotejo = computed(() => {
     const resumen = this.resumen();
@@ -89,9 +71,6 @@ export abstract class HomeBase implements OnInit {
       next: (resumen) => {
         this.resumen.set(resumen);
         this.estado.set(resumen.total_registros > 0 ? 'ok' : 'vacio');
-        if (resumen.carga_activa && resumen.total_inconsistencias) {
-          this.cargarDetalle(resumen.carga_activa);
-        }
       },
       error: () => this.estado.set('error'),
     });
@@ -110,38 +89,5 @@ export abstract class HomeBase implements OnInit {
       return { texto: 'Completada', clase: 'etiqueta--ok' };
     }
     return { texto: 'En proceso', clase: 'etiqueta--media' };
-  }
-
-  private cargarDetalle(cargaId: string): void {
-    this.cargandoSoporte.set(true);
-    this.validacionesApi
-      .listar({ carga_id: cargaId, alerta: this.alertaDetalle, page_size: MAX_PAGINA })
-      .subscribe({
-        next: ({ items, total_pages }) => {
-          this.registros.set(total_pages > 1 ? [] : items);
-          this.cargandoSoporte.set(false);
-        },
-        error: () => {
-          this.registros.set([]);
-          this.cargandoSoporte.set(false);
-        },
-      });
-  }
-
-  private agrupar(items: RegistroValidacion[]): CobroSinSoporte[] {
-    const grupos = new Map<string, CobroSinSoporte>();
-    for (const item of items) {
-      const cups = item.codigo_cups_facturado ?? '—';
-      const grupo = grupos.get(cups) ?? {
-        cups,
-        procedimiento: item.descripcion_servicio_facturado ?? 'Sin descripción',
-        cobros: 0,
-        valor: 0,
-      };
-      grupo.cobros += 1;
-      grupo.valor += item.valor_total;
-      grupos.set(cups, grupo);
-    }
-    return [...grupos.values()].sort((a, b) => b.valor - a.valor);
   }
 }

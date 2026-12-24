@@ -1,0 +1,30 @@
+<main class="ingreso">
+  <form class="ingreso__caja" (submit)="entrar($event, correo.value, clave.value)" novalidate>
+    <div class="ingreso__marca">
+      <svg viewBox="0 0 28 20" width="40" height="28" aria-hidden="true">
+        <rect width="21" height="8.5" rx="2" fill="var(--hc-dato)" />
+        <rect x="7" y="11.5" width="21" height="8.5" rx="2" fill="var(--pf-dato)" />
+      </svg>
+      <span>MedAudit</span>
+    </div>
+
+    <h1>Ingresa a tu auditoría</h1>
+
+    <label>
+      Correo
+      <input #correo type="email" name="correo" autocomplete="username" autofocus required />
+    </label>
+    <label>
+      Clave
+      <input #clave type="password" name="clave" autocomplete="current-password" required />
+    </label>
+
+    <p class="ingreso__error" role="alert">{{ error() }}</p>
+
+    <button type="submit" class="btn btn--principal btn--grande" [disabled]="enviando()">
+      {{ enviando() ? 'Ingresando…' : 'Ingresar' }}
+    </button>
+
+    <p class="ingreso__nota">¿Olvidaste la clave? Pídesela al administrador de tu clínica.</p>
+  </form>
+</main>

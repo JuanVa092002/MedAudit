@@ -7,6 +7,7 @@ carga como ``lista``, actualizando ``ia_estado`` para que el frontend pueda hace
 
 from __future__ import annotations
 
+from sqlalchemy import Row, select, update
 from sqlalchemy.orm import Session
 
 from app.ml.service import (
@@ -18,7 +19,7 @@ from app.models.carga import Carga
 from app.models.validacion import Validacion
 
 
-def _validacion_a_dict(v: Validacion) -> dict:
+def _validacion_a_dict(v: Row) -> dict:
     return {
         "codigo_cups": v.codigo_cups,
         "codigo_cups_facturado": v.codigo_cups_facturado,
@@ -31,32 +32,64 @@ def _validacion_a_dict(v: Validacion) -> dict:
         "sin_soporte_clinico": v.sin_soporte_clinico,
         "cantidad_realizada": v.cantidad_realizada,
         "cantidad_facturada": v.cantidad_facturada,
+        "sexo_paciente": v.sexo_paciente,
     }
 
 
-def _aplicar_estado_a_orm(v: Validacion, estado: dict) -> None:
+_LOTE = 5000
+_COLUMNAS = tuple(
+    getattr(Validacion, nombre)
+    for nombre in (
+        "id", "codigo_cups", "codigo_cups_facturado", "descripcion",
+        "descripcion_servicio_facturado", "descripcion_diagnostico_atencion",
+        "diagnostico_principal_cie10_atencion", "cantidad_discordante", "no_facturado",
+        "sin_soporte_clinico", "cantidad_realizada", "cantidad_facturada", "sexo_paciente",
+        "codigo_no_coincide",
+    )
+)
+
+
+def _leer_filas(db: Session, carga_id: str) -> list[Row]:
+    consulta = select(*_COLUMNAS).where(Validacion.carga_id == carga_id).order_by(Validacion.id)
+    return list(db.execute(consulta))
+
+
+def _cambios(fila_id: int, estado: dict) -> dict:
     payload: dict = {}
     materializar_estado_en_registro(payload, estado)
-    v.diagnostico_no_relacionado = bool(payload["DIAGNOSTICO_NO_RELACIONADO"])
-    v.codigo_no_coincide = bool(payload["CODIGO_NO_COINCIDE"])
-    v.justificacion = payload["justificacion"]
-    v.accion_recomendada = payload["accion_recomendada"]
-    v.validado = bool(payload["VALIDADO"])
+    return {
+        "id": fila_id,
+        "diagnostico_no_relacionado": bool(payload["DIAGNOSTICO_NO_RELACIONADO"]),
+        "codigo_no_coincide": bool(payload["CODIGO_NO_COINCIDE"]),
+        "incompatible_sexo": bool(payload["INCOMPATIBLE_SEXO"]),
+        "advertencia_codigo": payload["advertencia_codigo"],
+        "justificacion": payload["justificacion"],
+        "accion_recomendada": payload["accion_recomendada"],
+        "validado": bool(payload["VALIDADO"]),
+    }
+
+
+def _guardar(db: Session, cambios: list[dict]) -> None:
+    for inicio in range(0, len(cambios), _LOTE):
+        db.execute(update(Validacion), cambios[inicio : inicio + _LOTE])
 
 
 def aplicar_flags_deterministicos(db: Session, carga_id: str) -> int:
     """Persiste DIAG + CODIGO exacto. Devuelve cuántas filas quedan para pairwise."""
-    filas = db.query(Validacion).filter(Validacion.carga_id == carga_id).all()
     pendientes = 0
-    for v in filas:
+    cambios: list[dict] = []
+    for v in _leer_filas(db, carga_id):
         estado = calcular_estado_deterministico(_validacion_a_dict(v))
-        _aplicar_estado_a_orm(v, estado)
+        cambios.append(_cambios(v.id, estado))
         if estado["pendiente_pairwise"]:
             pendientes += 1
+    _guardar(db, cambios)
     return pendientes
 
 
-def enriquecer_pairwise_carga(db: Session, carga_id: str) -> None:
+def enriquecer_pairwise_carga(
+    db: Session, carga_id: str, equivalencias: dict | None = None
+) -> None:
     """Corre pairwise sobre candidatos y marca ``ia_estado`` en la carga."""
     carga = db.query(Carga).filter(Carga.id == carga_id).first()
     if not carga:
@@ -67,7 +100,7 @@ def enriquecer_pairwise_carga(db: Session, carga_id: str) -> None:
     db.commit()
 
     try:
-        filas = db.query(Validacion).filter(Validacion.carga_id == carga_id).all()
+        filas = _leer_filas(db, carga_id)
         estados: list[dict] = []
         pendientes: list[tuple[int, str, str]] = []
 
@@ -78,20 +111,21 @@ def enriquecer_pairwise_carga(db: Session, carga_id: str) -> None:
                 estado["cod_no_co"] = True
             if estado["pendiente_pairwise"]:
                 pendientes.append(
-                    (idx, estado["texto_clinico"], v.codigo_cups_facturado or "")
+                    (idx, estado["texto_catalogo"], estado["cups_facturado"])
                 )
             estados.append(estado)
 
-        servicio_modelos.aplicar_pairwise_a_estados(estados, pendientes)
+        evaluados = servicio_modelos.aplicar_pairwise_a_estados(
+            estados, pendientes, equivalencias
+        )
 
-        for v, estado in zip(filas, estados):
-            _aplicar_estado_a_orm(v, estado)
+        _guardar(db, [_cambios(v.id, estado) for v, estado in zip(filas, estados)])
 
         carga.ia_estado = "lista"
         carga.ia_mensaje = (
-            f"Enriquecimiento CUPS listo ({len(pendientes)} filas evaluadas con pairwise)."
-            if pendientes
-            else "Sin candidatos pairwise; CODIGO solo por regla exacta."
+            f"Revisión CUPS lista: {evaluados} combinaciones distintas evaluadas con el modelo."
+            if evaluados
+            else "Sin combinaciones para el modelo; CODIGO solo por regla exacta."
         )
         db.commit()
     except Exception as exc:

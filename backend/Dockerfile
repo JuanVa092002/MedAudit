@@ -50,6 +50,11 @@ COPY backend/scripts/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 COPY others/data/datos_unificados_validaciones.csv /opt/auditor/others/data/datos_unificados_validaciones.csv
 COPY others/data/cups.csv /opt/auditor/others/data/cups.csv
 
+# Validación de archivos subidos
+COPY Security/__init__.py /opt/auditor/Security/__init__.py
+COPY Security/config /opt/auditor/Security/config
+COPY Security/validation /opt/auditor/Security/validation
+
 RUN mkdir -p \
         /opt/auditor/backend/storage/uploads \
         /opt/auditor/others/data/cups_retrieval/pairwise_definitivo/modelo \

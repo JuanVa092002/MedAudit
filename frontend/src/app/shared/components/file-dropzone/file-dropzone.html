@@ -6,7 +6,7 @@
   (dragleave)="encima.set(false)"
   (drop)="soltar($event)"
 >
-  <input type="file" class="sr-only" accept=".csv,text/csv" [multiple]="multiple()" (change)="elegir($event)" />
+  <input type="file" class="sr-only" accept=".csv,.xlsx,text/csv" [multiple]="multiple()" (change)="elegir($event)" />
   <lucide-icon [img]="UploadIcon" [size]="compacta() ? 20 : 28" [strokeWidth]="1.75" aria-hidden="true" />
   <span class="texto">
     <strong>{{ encima() ? 'Suelta para cargar' : titulo() }}</strong>

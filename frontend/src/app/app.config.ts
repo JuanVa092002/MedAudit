@@ -3,7 +3,7 @@ import {
   provideBrowserGlobalErrorListeners,
   provideZoneChangeDetection,
 } from '@angular/core';
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import {
   ActivatedRouteSnapshot,
   provideRouter,
@@ -11,6 +11,7 @@ import {
   withViewTransitions,
 } from '@angular/router';
 
+import { sesionInterceptor } from '@core/interceptors/sesion';
 import { routes } from './app.routes';
 
 function hoja(ruta: ActivatedRouteSnapshot): ActivatedRouteSnapshot {
@@ -21,7 +22,7 @@ export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
     provideZoneChangeDetection({ eventCoalescing: true }),
-    provideHttpClient(),
+    provideHttpClient(withInterceptors([sesionInterceptor])),
     provideRouter(
       routes,
       withInMemoryScrolling({ scrollPositionRestoration: 'enabled' }),

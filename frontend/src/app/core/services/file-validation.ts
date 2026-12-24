@@ -1,8 +1,8 @@
 import { Injectable } from '@angular/core';
 
 export const FILE_UPLOAD_CONFIG = {
-  maxSizeBytes: 10 * 1024 * 1024,
-  allowedExtensions: ['csv'] as const
+  maxSizeBytes: 50 * 1024 * 1024,
+  allowedExtensions: ['csv', 'xlsx'] as const
 };
 
 export type AllowedFileExtension =
@@ -58,7 +58,7 @@ export class FileValidation {
 
     if (!extension || !this.isAllowedExtension(extension)) {
       errors.push(
-        'Formato no permitido. Solo se aceptan archivos CSV.'
+        'Formato no permitido. Solo se aceptan archivos CSV o Excel (.xlsx).'
       );
     }
 

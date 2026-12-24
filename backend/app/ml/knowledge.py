@@ -397,6 +397,68 @@ TEXTO_PROCEDIMIENTO_CAPITULOS: list[tuple[tuple[str, ...], frozenset[str]]] = [
     ),
 ]
 
+# Procedimientos que acompañan a casi cualquier diagnóstico.
+PROCEDIMIENTOS_GENERICOS: tuple[str, ...] = (
+    "consulta de", "electrocardiograma", "hemograma",
+    "parcial de orina", "uroanalisis", "glicemia", "glucemia",
+)
+
+# Sinónimos de uso corriente que el cross-encoder no reconoce.
+EQUIVALENCIAS_CLINICAS: dict[str, tuple[str, ...]] = {
+    "902210": ("hemograma completo", "cuadro hematico"),  # hemograma IV
+    "903841": ("glicemia", "glucemia"),  # glucosa en suero
+}
+
+
+def es_equivalencia_clinica(
+    texto: str | None, cups: str | None, propias: dict | None = None
+) -> bool:
+    """``propias``: sinónimos que usa una clínica, además de los comunes."""
+    nombre = normalizar(texto)
+    comunes = EQUIVALENCIAS_CLINICAS.get(cups or "", ())
+    de_la_clinica = (normalizar(s) for s in (propias or {}).get(cups or "", ()))
+    return any(sinonimo and sinonimo in nombre for sinonimo in (*comunes, *de_la_clinica))
+
+
+# ---------------------------------------------------------------------------
+# Compatibilidad con el sexo registrado del paciente
+# ---------------------------------------------------------------------------
+_SOLO_MUJER = re.compile(
+    r"\b(parto|cesarea|prenatal|obstetric\w*|histerectomia|ovario\w*|ooforectomia"
+    r"|utero|uterin\w*|cervicovaginal|colposcopia|episiotomia|legrado)\b"
+)
+_SOLO_HOMBRE = re.compile(
+    r"\b(prostat\w*|testicul\w*|orquiectomia|orquidopexia|vasectomia|peneana|pene)\b"
+)
+# CIE-10: embarazo (O, Z33-Z37, Z39; Z38 es el recién nacido) y aparato genital.
+_CIE10_SOLO_MUJER = re.compile(r"^(O\d|Z3[3-79]|N[7-8]\d|N9[0-8]|C5[1-8])")
+_CIE10_SOLO_HOMBRE = re.compile(r"^(N4\d|N5[0-1]|C6[0-3])")
+
+
+def incompatibilidad_por_sexo(
+    sexo: str | None,
+    procedimientos: list[str | None],
+    *,
+    cie10: str | None = None,
+) -> str | None:
+    """Motivo por el que el cobro no puede corresponder a este paciente, o None."""
+    s = (sexo or "").strip().upper()
+    if s in ("M", "H", "MASCULINO", "HOMBRE"):
+        paciente, patron, patron_dx, exclusivo = "masculino", _SOLO_MUJER, _CIE10_SOLO_MUJER, "mujeres"
+    elif s in ("F", "FEMENINO", "MUJER"):
+        paciente, patron, patron_dx, exclusivo = "femenino", _SOLO_HOMBRE, _CIE10_SOLO_HOMBRE, "hombres"
+    else:
+        return None
+
+    for nombre in procedimientos:
+        if nombre and patron.search(normalizar(nombre)):
+            return f"'{nombre}' es exclusivo de {exclusivo} y el paciente es {paciente}."
+    codigo = (cie10 or "").strip().upper()
+    if patron_dx.match(codigo):
+        return f"El diagnóstico CIE-10 {codigo} es exclusivo de {exclusivo} y el paciente es {paciente}."
+    return None
+
+
 # ---------------------------------------------------------------------------
 # Utilidades
 # ---------------------------------------------------------------------------
@@ -458,19 +520,22 @@ def capítulos_procedimiento(procedimiento: str, cups: str | None = None) -> fro
 
     None = sin evidencia para decidir (no discriminar).
     """
+    nombre = normalizar(procedimiento)
+    if _coincide(nombre, PROCEDIMIENTOS_GENERICOS):
+        return None
+
+    # El texto del procedimiento manda: el código de la IPS puede no ser CUPS real
+    # y decidir por él marcaba "facoemulsificación" como ajena a "catarata".
+    texto = capítulos_de_texto(procedimiento, TEXTO_PROCEDIMIENTO_CAPITULOS)
+    if texto:
+        return texto
+
     codigo = re.sub(r"\D", "", (cups or ""))
     if codigo and codigo in CUPS_ESPECIFICOS:
-        if CUPS_ESPECIFICOS[codigo] is None:
-            return None  # procedimiento genérico (consulta, hemograma...)
         return CUPS_ESPECIFICOS[codigo]
     grupo = grupo_cups(cups)
     if grupo and grupo in CUPS_GRUPO_CAPITULOS:
         return CUPS_GRUPO_CAPITULOS[grupo]
-    texto = capítulos_de_texto(procedimiento, TEXTO_PROCEDIMIENTO_CAPITULOS)
-    if texto:
-        return texto
-    if grupo and grupo in CUPS_GRUPOS_GENERICOS:
-        return None  # genérico por código y sin texto específico
     return None
 
 

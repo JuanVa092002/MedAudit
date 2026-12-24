@@ -5,7 +5,7 @@ from dataclasses import dataclass
 class SecurityConfig:
     
     # Archivos
-    MAX_FILE_SIZE_BYTES: int = 10 * 1024 * 1024
+    MAX_FILE_SIZE_BYTES: int = 50 * 1024 * 1024
 
     ALLOWED_EXTENSIONS: frozenset[str] = frozenset({
         "csv",

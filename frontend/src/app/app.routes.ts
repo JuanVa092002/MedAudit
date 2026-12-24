@@ -1,11 +1,18 @@
 import { Routes } from '@angular/router';
 
+import { conAnalytics, conSesion } from '@core/guards/sesion';
 import { Shell } from '@layout/shell/shell';
 
 export const routes: Routes = [
   {
+    path: 'ingresar',
+    title: 'Ingresar · MedAudit',
+    loadComponent: () => import('@features/login/login').then((m) => m.Login),
+  },
+  {
     path: '',
     component: Shell,
+    canActivate: [conSesion],
     children: [
       { path: '', redirectTo: 'home', pathMatch: 'full' },
       {
@@ -44,6 +51,7 @@ export const routes: Routes = [
         path: 'analytics',
         title: 'Analytics · MedAudit',
         data: { marco: true },
+        canActivate: [conAnalytics],
         loadComponent: () => import('@features/analytics/analytics').then((m) => m.Analytics),
       },
       { path: '**', redirectTo: 'home' },

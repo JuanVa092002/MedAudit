@@ -37,12 +37,12 @@
           </button>
         </div>
       } @else {
-        <app-file-dropzone titulo="Arrastra aquí el CSV consolidado" ayuda="Hasta 10 MB" (archivos)="recibirUnificado($event)" />
+        <app-file-dropzone titulo="Arrastra aquí el archivo consolidado" ayuda="CSV o Excel, hasta 50 MB" (archivos)="recibirUnificado($event)" />
       }
     } @else {
       <app-file-dropzone
-        titulo="Arrastra los cuatro CSV a la vez"
-        ayuda="Los reconocemos por su nombre. Hasta 10 MB cada uno."
+        titulo="Arrastra los cuatro archivos a la vez"
+        ayuda="CSV o Excel. Los reconocemos por su nombre. Hasta 50 MB cada uno."
         [multiple]="true"
         [compacta]="true"
         (archivos)="recibirSeparados($event)"
@@ -75,7 +75,7 @@
               <label class="btn">
                 Elegir
                 <span class="sr-only">archivo de {{ base.nombre }}</span>
-                <input type="file" class="sr-only" accept=".csv,text/csv" (change)="recibirBase(base.tipo, $event)" />
+                <input type="file" class="sr-only" accept=".csv,.xlsx,text/csv" (change)="recibirBase(base.tipo, $event)" />
               </label>
             }
           </li>

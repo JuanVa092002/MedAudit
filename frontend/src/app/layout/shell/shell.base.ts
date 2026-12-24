@@ -2,7 +2,7 @@ import { Directive, OnInit, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, NavigationEnd, Router } from '@angular/router';
 import { filter, map, startWith } from 'rxjs';
-import { ChartColumn, FileClock, House, Moon, Plus, Search, Sun } from 'lucide-angular';
+import { Moon, Plus, Search, Sun } from 'lucide-angular';
 
 import { SaludService } from '@core/services/salud';
 import { TemaService } from '@core/services/tema';
@@ -16,11 +16,6 @@ export abstract class ShellBase implements OnInit {
   protected readonly tema = inject(TemaService);
 
   protected readonly iconos = { Moon, Plus, Search, Sun };
-  protected readonly secciones = [
-    { ruta: '/home', texto: 'Inicio', icono: House },
-    { ruta: '/audit/history', texto: 'Auditorías', icono: FileClock },
-    { ruta: '/analytics', texto: 'Analytics', icono: ChartColumn },
-  ];
   protected readonly teclaAtajo = /Mac|iPhone|iPad/.test(navigator.userAgent) ? '⌘K' : 'Ctrl K';
 
   protected readonly paletaAbierta = signal(false);

@@ -1,0 +1,57 @@
+.ingreso {
+  display: grid;
+  min-height: 100dvh;
+  place-items: center;
+  padding: var(--margen);
+  background: var(--hundido);
+}
+
+.ingreso__caja {
+  display: grid;
+  gap: 16px;
+  width: min(100%, 380px);
+  padding: clamp(24px, 6vw, 36px);
+  border-radius: var(--radio-l);
+  background: var(--superficie);
+  box-shadow: var(--sombra-flota);
+
+  h1 {
+    font-size: 1.5rem;
+  }
+
+  label {
+    display: grid;
+    gap: 6px;
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+
+  input {
+    min-height: 44px;
+    padding: 8px 12px;
+    border: 1px solid var(--linea-fuerte);
+    border-radius: var(--radio);
+    background: var(--superficie);
+    font-size: 1rem;
+  }
+}
+
+.ingreso__marca {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+}
+
+.ingreso__error {
+  min-height: 1.4em;
+  margin: -6px 0;
+  color: var(--alta);
+  font-size: 0.875rem;
+}
+
+.ingreso__nota {
+  color: var(--tinta-3);
+  font-size: 0.8125rem;
+  text-align: center;
+}

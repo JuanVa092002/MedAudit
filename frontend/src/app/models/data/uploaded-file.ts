@@ -5,5 +5,5 @@ export interface UploadedFile {
   type: AuditDatasetType;
   name: string;
   size: number;
-  extension: 'csv';
+  extension: 'csv' | 'xlsx';
 }

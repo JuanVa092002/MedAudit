@@ -8,7 +8,8 @@
 
 # Frontend y docs (no van en la imagen de la API)
 Frontend/
-Security/
+Security/tests/
+Security/storage/
 others/docs/
 others/data_entregada_IPS/
 others/data/cups_retrieval/

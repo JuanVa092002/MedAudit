@@ -1,19 +1,22 @@
 import csv
-import io
+import json
+from tempfile import SpooledTemporaryFile
 
 from fastapi import APIRouter, Depends, Query
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
-from app.core.database import obtener_sesion_bd
+from app.api.acceso import obtener_bd, obtener_control, usuario_actual
+from app.models.control import Usuario
 from app.schemas.validacion import (
     RespuestaListaValidaciones,
     ResumenValidaciones,
 )
+from app.services import cuentas
 from app.services.validaciones import (
     calcular_total_paginas,
     convertir_a_lista,
-    listar_todas_validaciones,
+    iterar_validaciones,
     listar_validaciones_servicio,
     obtener_resumen,
 )
@@ -39,6 +42,7 @@ ORDEN_COLUMNAS_EXPORT: list[str] = [
     "VALIDADO",
     "DIAGNOSTICO_NO_RELACIONADO",
     "CODIGO_NO_COINCIDE",
+    "INCOMPATIBLE_SEXO",
     "alertas",
     "severidad",
     "estado_conciliacion",
@@ -51,6 +55,8 @@ ORDEN_COLUMNAS_EXPORT: list[str] = [
     # Justificacion y accion
     "justificacion",
     "accion_recomendada",
+    "advertencia_codigo",
+    "valor_estimado",
     # El resto
     "tipo_item",
     "descripcion",
@@ -95,7 +101,8 @@ def _aplicar_orden(records: list[dict], orden: list[str]) -> None:
 _ALERTAS_SEVERIDAD: list[tuple[str, str]] = [
     ("NO_FACTURADO", "ALTA"),
     ("SIN_SOPORTE_CLINICO", "ALTA"),
-    ("CODIGO_NO_COINCIDE", "MEDIA"),
+    ("CODIGO_NO_COINCIDE", "ALTA"),
+    ("INCOMPATIBLE_SEXO", "ALTA"),
     ("CANTIDAD_DISCORDANTE", "MEDIA"),
     ("DIAGNOSTICO_NO_RELACIONADO", "MEDIA"),
 ]
@@ -136,7 +143,7 @@ def listar_validaciones(
         ),
     ),
     severidad: str | None = Query(None, description="ALTA | MEDIA | NINGUNA"),
-    db: Session = Depends(obtener_sesion_bd),
+    db: Session = Depends(obtener_bd),
 ) -> RespuestaListaValidaciones:
     items, total = listar_validaciones_servicio(
         db,
@@ -173,7 +180,7 @@ def resumen_validaciones(
         False,
         description="Con true y sin carga_id, agrega KPIs de TODAS las cargas.",
     ),
-    db: Session = Depends(obtener_sesion_bd),
+    db: Session = Depends(obtener_bd),
 ) -> ResumenValidaciones:
     return obtener_resumen(db, carga_id=carga_id, todas_cargas=todas_cargas)
 
@@ -187,36 +194,48 @@ def _preparar_registros_export(records: list[dict]) -> None:
             rec["DIAGNOSTICO_NO_RELACIONADO"] = 0
         if "CODIGO_NO_COINCIDE" not in rec:
             rec["CODIGO_NO_COINCIDE"] = 0
+        rec.setdefault("INCOMPATIBLE_SEXO", 0)
     _sintetizar_alertas_y_severidad(records)
     _aplicar_orden(records, ORDEN_COLUMNAS_EXPORT)
 
 
-def _construir_csv_validaciones(records: list[dict]) -> StreamingResponse:
-    """Serializa registros a CSV descargable con columnas ordenadas.
+def _descarga(lotes, formato: str, nombre: str) -> tuple[StreamingResponse, int]:
+    """Escribe el archivo por lotes en disco temporal y lo entrega por partes.
 
-    Los flags DIAGNOSTICO_NO_RELACIONADO / CODIGO_NO_COINCIDE / justificacion
-    ya vienen persistidos tras el ETL + job pairwise; no se re-inferen aquí.
+    Así una auditoría de cien mil líneas no ocupa la memoria entera. Los flags
+    ya vienen persistidos tras el ETL + pairwise; aquí no se re-infieren.
     """
-    _preparar_registros_export(records)
+    archivo = SpooledTemporaryFile(max_size=5_000_000, mode="w+", encoding="utf-8", newline="")
+    total = 0
+    if formato == "json":
+        archivo.write('{"items": [')
+    for filas in lotes:
+        modo = "json" if formato == "json" else "python"
+        records = [r.model_dump(mode=modo) for r in convertir_a_lista(filas)]
+        _preparar_registros_export(records)
+        if formato == "json":
+            for numero, record in enumerate(records, start=total):
+                archivo.write(("," if numero else "") + json.dumps(record, ensure_ascii=False))
+        else:
+            escritor = csv.DictWriter(
+                archivo, fieldnames=ORDEN_COLUMNAS_EXPORT, extrasaction="ignore"
+            )
+            if not total:
+                escritor.writeheader()
+            escritor.writerows(records)
+        total += len(records)
+    if formato == "json":
+        archivo.write(f'], "total": {total}}}')
+    archivo.seek(0)
 
-    filename = "validaciones_completas_ia.csv"
-    if not records:
-        return StreamingResponse(
-            iter([""]),
-            media_type="text/csv; charset=utf-8",
-            headers={"Content-Disposition": f"attachment; filename={filename}"},
-        )
+    def partes():
+        with archivo:
+            while trozo := archivo.read(1_000_000):
+                yield trozo
 
-    output = io.StringIO()
-    writer = csv.DictWriter(output, fieldnames=ORDEN_COLUMNAS_EXPORT, extrasaction="ignore")
-    writer.writeheader()
-    writer.writerows(records)
-    output.seek(0)
-    return StreamingResponse(
-        iter([output.getvalue()]),
-        media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": f"attachment; filename={filename}"},
-    )
+    tipo = "application/json" if formato == "json" else "text/csv; charset=utf-8"
+    cabeceras = {"Content-Disposition": f"attachment; filename={nombre}"}
+    return StreamingResponse(partes(), media_type=tipo, headers=cabeceras), total
 
 
 @router.get("/export")
@@ -233,14 +252,16 @@ def exportar_validaciones(
     eps: str | None = None,
     alerta: str | None = None,
     severidad: str | None = None,
-    db: Session = Depends(obtener_sesion_bd),
+    db: Session = Depends(obtener_bd),
+    usuario: Usuario = Depends(usuario_actual),
+    control: Session = Depends(obtener_control),
 ):
     """
     Exportación masiva para Power BI, Looker, Data Studio o notebooks ML.
     Mismos filtros que GET /validaciones, sin paginación. Lee flags ya
     persistidos (DIAG determinístico + CODIGO exacto/pairwise).
     """
-    rows = listar_todas_validaciones(
+    lotes = iterar_validaciones(
         db,
         inconsistencia=inconsistencia,
         estado_conciliacion=estado_conciliacion,
@@ -254,16 +275,10 @@ def exportar_validaciones(
         alerta=alerta,
         severidad=severidad,
     )
-    records = [r.model_dump() for r in convertir_a_lista(rows)]
-
-    if format == "json":
-        _preparar_registros_export(records)
-        return JSONResponse(
-            content={"total": len(records), "items": records},
-            headers={"Content-Disposition": "attachment; filename=validaciones.json"},
-        )
-
-    return _construir_csv_validaciones(records)
+    nombre = "validaciones.json" if format == "json" else "validaciones_completas_ia.csv"
+    respuesta, total = _descarga(lotes, format, nombre)
+    cuentas.registrar(control, "descarga", usuario=usuario, detalle=f"{total} registros ({format})")
+    return respuesta
 
 
 @router.get("/export/completo")
@@ -272,17 +287,16 @@ def exportar_validaciones_completas(
         None,
         description="Si se omite, descarga TODAS las validaciones de la BD (todas las cargas)",
     ),
-    db: Session = Depends(obtener_sesion_bd),
+    db: Session = Depends(obtener_bd),
+    usuario: Usuario = Depends(usuario_actual),
+    control: Session = Depends(obtener_control),
 ):
     """
     Descarga en CSV toda la data ya validada (post-ETL), con flags persistidos:
     DIAGNOSTICO_NO_RELACIONADO, CODIGO_NO_COINCIDE, justificacion y
     accion_recomendada.
     """
-    rows = listar_todas_validaciones(
-        db,
-        carga_id=carga_id,
-        todas_cargas=carga_id is None,
-    )
-    records = [r.model_dump() for r in convertir_a_lista(rows)]
-    return _construir_csv_validaciones(records)
+    lotes = iterar_validaciones(db, carga_id=carga_id, todas_cargas=carga_id is None)
+    respuesta, total = _descarga(lotes, "csv", "validaciones_completas_ia.csv")
+    cuentas.registrar(control, "descarga", usuario=usuario, detalle=f"{total} registros (completo)")
+    return respuesta

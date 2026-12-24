@@ -4,6 +4,22 @@ export interface RespuestaBanderas {
   sin_soporte_clinico: boolean;
   diagnostico_no_relacionado?: boolean;
   codigo_no_coincide?: boolean;
+  incompatible_sexo?: boolean;
+}
+
+/** Cobros sin soporte agrupados por código, calculados sobre toda la carga. */
+export interface CobroSinSoporte {
+  cups: string;
+  procedimiento: string;
+  cobros: number;
+  valor: number;
+}
+
+/** Código de la IPS que no corresponde a su descripción en el catálogo CUPS. */
+export interface AdvertenciaCodigo {
+  cups: string;
+  detalle: string;
+  filas: number;
 }
 
 export interface RegistroValidacion {
@@ -16,6 +32,9 @@ export interface RegistroValidacion {
   SIN_SOPORTE_CLINICO: number;
   DIAGNOSTICO_NO_RELACIONADO?: number;
   CODIGO_NO_COINCIDE?: number;
+  INCOMPATIBLE_SEXO?: number;
+  advertencia_codigo?: string | null;
+  valor_estimado?: number;
   VALIDADO: number;
 
   flags: RespuestaBanderas;
@@ -84,6 +103,10 @@ export interface ResumenValidaciones {
   total_atenciones_con_alerta: number;
   pct_validado: number;
   valor_inconsistencias: number;
+  valor_no_facturado_estimado?: number;
+  no_facturado_sin_tarifa?: number;
+  cobros_sin_soporte?: CobroSinSoporte[];
+  advertencias_codigo?: AdvertenciaCodigo[];
   carga_activa: string | null;
   por_estado: Record<string, number>;
   por_flag: Record<string, number>;

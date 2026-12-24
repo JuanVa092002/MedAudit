@@ -1,6 +1,8 @@
 import pytest
 from fastapi.testclient import TestClient
 
+from conftest import iniciar_sesion_prueba
+
 
 @pytest.fixture(scope="session")
 def cliente():
@@ -8,6 +10,7 @@ def cliente():
     from app.main import app
 
     with TestClient(app) as test_client:
+        iniciar_sesion_prueba(test_client)
         yield test_client
 
 

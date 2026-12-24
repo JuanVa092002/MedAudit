@@ -22,6 +22,18 @@ export const ALERTAS: readonly AlertaInfo[] = [
     severidad: 'ALTA',
   },
   {
+    codigo: 'CODIGO_NO_COINCIDE',
+    etiqueta: 'Código no coincide',
+    descripcion: 'El CUPS facturado no corresponde a lo que dice la historia clínica.',
+    severidad: 'ALTA',
+  },
+  {
+    codigo: 'INCOMPATIBLE_SEXO',
+    etiqueta: 'Incompatible con el sexo',
+    descripcion: 'El procedimiento no puede corresponder al sexo del paciente.',
+    severidad: 'ALTA',
+  },
+  {
     codigo: 'CANTIDAD_DISCORDANTE',
     etiqueta: 'Cantidad discordante',
     descripcion: 'La cantidad realizada y la facturada son distintas.',
@@ -31,12 +43,6 @@ export const ALERTAS: readonly AlertaInfo[] = [
     codigo: 'DIAGNOSTICO_NO_RELACIONADO',
     etiqueta: 'Diagnóstico no relacionado',
     descripcion: 'El procedimiento no corresponde al diagnóstico CIE-10.',
-    severidad: 'MEDIA',
-  },
-  {
-    codigo: 'CODIGO_NO_COINCIDE',
-    etiqueta: 'Código no coincide',
-    descripcion: 'El CUPS facturado no es el de la historia clínica.',
     severidad: 'MEDIA',
   },
 ];

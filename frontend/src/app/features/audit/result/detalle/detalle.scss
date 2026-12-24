@@ -238,3 +238,7 @@ footer {
     grid-template-columns: 116px minmax(0, 1fr);
   }
 }
+
+section h3 + p {
+  margin-top: 8px;
+}

@@ -49,6 +49,18 @@
         <lucide-icon [img]="tema.actual() === 'dark' ? iconos.Sun : iconos.Moon" [size]="18" aria-hidden="true" />
       </button>
 
+      @if (sesion.perfil(); as perfil) {
+        <button
+          type="button"
+          class="redondo"
+          (click)="sesion.salir()"
+          [attr.aria-label]="'Cerrar sesión de ' + perfil.nombre"
+          [title]="perfil.organizacion + ' · ' + perfil.correo + ' — cerrar sesión'"
+        >
+          <lucide-icon [img]="iconos.LogOut" [size]="18" aria-hidden="true" />
+        </button>
+      }
+
       <a class="btn btn--lima nueva" routerLink="/audit/new">
         <lucide-icon [img]="iconos.Plus" [size]="18" [strokeWidth]="2.5" aria-hidden="true" />
         Nueva auditoría

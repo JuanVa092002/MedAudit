@@ -7,9 +7,12 @@ def calcular_banderas(
     cantidad_realizada: int,
     cantidad_facturada: int,
     soporte_clinico: str | None,
+    mismo_codigo: bool = True,
 ) -> dict:
+    # Con códigos distintos el hallazgo es el código: no se cuenta dos veces.
     cantidad_discordante = (
         estado_conciliacion == "COINCIDE"
+        and mismo_codigo
         and cantidad_realizada != cantidad_facturada
     )
     no_facturado = estado_conciliacion == "SOLO_HISTORIA_CLINICA"
