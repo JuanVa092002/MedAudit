@@ -1,0 +1,210 @@
+:host {
+  display: block;
+  /* Por defecto vive sobre la banda petróleo */
+  --c-hc: var(--hc);
+  --c-pf: var(--pf);
+  --c-dif: var(--dif);
+  --c-hc-ok: color-mix(in oklab, var(--hc) 26%, var(--banda));
+  --c-pf-ok: color-mix(in oklab, var(--pf) 26%, var(--banda));
+  --alto: 56px;
+}
+
+:host(.mini) {
+  --c-hc: var(--hc-dato);
+  --c-pf: var(--pf-dato);
+  --c-dif: var(--alta);
+  --c-hc-ok: var(--neutro-dato);
+  --c-pf-ok: var(--neutro-dato);
+  --alto: 7px;
+  width: 100%;
+  min-width: 120px;
+}
+
+.lienzo {
+  display: grid;
+  grid-template-rows: var(--alto) var(--alto);
+  gap: 4px 3px;
+}
+
+:host(.mini) .lienzo {
+  gap: 2px;
+}
+
+.lienzo > * {
+  min-width: 0;
+  border-radius: 4px;
+}
+
+:host(.mini) .lienzo > * {
+  border-radius: 1.5px;
+}
+
+.hc {
+  grid-area: 1 / 1;
+  background: var(--c-hc);
+}
+
+.hc-ok {
+  grid-area: 1 / 2;
+  background: var(--c-hc-ok);
+}
+
+.pf-ok {
+  grid-area: 2 / 2;
+  background: var(--c-pf-ok);
+}
+
+/* Un solo bloque que cruza ambas barras: está en las dos, pero difiere */
+.dif {
+  grid-area: 1 / 3 / 3;
+  background: var(--c-dif);
+}
+
+.pf {
+  grid-area: 2 / 4;
+  background: var(--c-pf);
+}
+
+span:is(.hc-ok, .pf-ok) {
+  display: flex;
+  align-items: center;
+  gap: 4px 12px;
+  padding-inline: 16px;
+  overflow: hidden;
+  color: #fff;
+  font-size: 0.9375rem;
+  white-space: nowrap;
+
+  b {
+    font-weight: 650;
+  }
+
+  em {
+    color: rgb(255 255 255 / 0.78);
+    font-style: normal;
+  }
+}
+
+/* Notas ancladas al borde de su tramo */
+.notas {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.nota {
+  display: grid;
+  gap: 2px;
+  max-width: 13rem;
+  color: var(--banda-tinta-2);
+  font-size: 0.9375rem;
+  line-height: 1.3;
+  text-decoration: none;
+
+  strong {
+    font-size: 1.75rem;
+    font-stretch: 108%;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.05;
+  }
+
+  span {
+    text-decoration: underline transparent;
+    text-underline-offset: 4px;
+    transition: text-decoration-color var(--rapido) ease-out;
+  }
+}
+
+.notas--arriba .nota {
+  align-content: end;
+  padding-bottom: 12px;
+}
+
+.notas--abajo .nota {
+  align-content: start;
+  padding-top: 12px;
+}
+
+.nota--hc strong {
+  color: var(--hc);
+}
+
+.nota--pf strong {
+  color: var(--pf);
+}
+
+.nota--dif strong {
+  color: var(--dif);
+}
+
+.nota--ok strong {
+  color: #fff;
+}
+
+.nota--dif,
+.nota--pf {
+  margin-left: auto;
+  text-align: right;
+}
+
+@media (hover: hover) {
+  .nota:hover span {
+    text-decoration-color: currentColor;
+  }
+}
+
+/* Al entrar, las dos fuentes se deslizan hasta cotejarse */
+:host(:not(.mini)) {
+  .hc,
+  .hc-ok {
+    animation: llega-hc 800ms var(--curva);
+  }
+
+  .pf,
+  .pf-ok {
+    animation: llega-pf 800ms var(--curva);
+  }
+
+  .dif {
+    animation: junta 800ms var(--curva);
+  }
+}
+
+@keyframes llega-hc {
+  from {
+    translate: -28px 0;
+  }
+}
+
+@keyframes llega-pf {
+  from {
+    translate: 28px 0;
+  }
+}
+
+@keyframes junta {
+  from {
+    scale: 1 0.2;
+  }
+}
+
+@media (max-width: 600px) {
+  :host {
+    --alto: 52px;
+  }
+
+  :host(:not(.mini)) .lienzo span {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 0;
+    padding-inline: 12px;
+    line-height: 1.25;
+  }
+
+  .nota {
+    max-width: 9.5rem;
+    font-size: 0.875rem;
+  }
+}

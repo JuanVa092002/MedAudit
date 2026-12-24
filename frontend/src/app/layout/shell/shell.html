@@ -1,15 +1,9 @@
-<div class="app-shell">
+<a class="saltar" href="#principal" (click)="$event.preventDefault(); principal.focus()">Saltar al contenido</a>
 
-  <app-sidebar />
+<app-topbar (buscar)="paletaAbierta.set(true)" />
 
-  <div class="main-area">
+<main id="principal" #principal tabindex="-1" [class.marco]="conMarco()">
+  <router-outlet />
+</main>
 
-    <app-header />
-
-    <main class="page-content">
-      <router-outlet />
-    </main>
-
-  </div>
-
-</div>
+<app-palette [(abierta)]="paletaAbierta" />

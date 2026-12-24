@@ -1,17 +1,14 @@
 import { Component } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
-import { Sidebar } from '../sidebar/sidebar';
-import { Header } from '../header/header';
+
+import { Topbar } from '../topbar/topbar';
+import { Palette } from '../palette/palette';
+import { ShellBase } from './shell.base';
 
 @Component({
   selector: 'app-shell',
-  standalone: true,
-  imports: [
-    RouterOutlet,
-    Sidebar,
-    Header
-  ],
+  imports: [RouterOutlet, Topbar, Palette],
   templateUrl: './shell.html',
-  styleUrl: './shell.scss'
+  styleUrl: './shell.scss',
 })
-export class Shell {}
+export class Shell extends ShellBase {}

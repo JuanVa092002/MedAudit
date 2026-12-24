@@ -1,213 +1,171 @@
-<section class="home">
-
-  <app-page-header
-    eyebrow="Auditoría clínica inteligente"
-    title="Centro de auditoría"
-    description="Analiza información clínica y administrativa para detectar inconsistencias antes de la facturación."
-  >
-
-    <a
-      routerLink="/audit/new"
-      class="primary-action"
-    >
-      <span>+</span>
-      Nueva auditoría
-    </a>
-
-  </app-page-header>
-
-  @if (!apiConfigured) {
-    <p class="api-pending-banner">
-      Backend no configurado. Define
-      <code>API_URL</code>
-      en <code>.env</code> (local) o en las variables de Vercel (producción)
-      apuntando a tu API (AWS / Render) y vuelve a iniciar o redeployar.
-    </p>
-  }
-
-
-  <section class="metrics-grid" aria-label="Indicadores generales">
-
-    <app-metric-card
-      label="Auditorías realizadas"
-      [value]="formatNumber(metrics.audits)"
-      description="Procesos completados"
-      [loading]="dataStatus === 'pending'"
-    />
-
-    <app-metric-card
-      label="Inconsistencias"
-      [value]="formatNumber(metrics.inconsistencies)"
-      description="Hallazgos detectados"
-      variant="danger"
-      [loading]="dataStatus === 'pending'"
-    />
-
-    <app-metric-card
-      label="Casos consistentes"
-      [value]="formatNumber(metrics.consistent)"
-      description="Sin inconsistencias"
-      variant="success"
-      [loading]="dataStatus === 'pending'"
-    />
-
-    <app-metric-card
-      label="Impacto potencial"
-      [value]="formatMoney(metrics.potentialLeakage)"
-      description="Valor identificado"
-      variant="warning"
-      [nowrap]="true"
-      [loading]="dataStatus === 'pending'"
-    />
-
-  </section>
-
-
-  <section class="workspace-grid">
-
-    <article class="welcome-card">
-
-      <div class="welcome-card__content">
-
-        <span class="welcome-card__eyebrow">
-          NUEVA AUDITORÍA
-        </span>
-
-        <h2>
-          Comienza una nueva revisión
-        </h2>
-
-        <p>
-          Carga un CSV unificado o los cuatro archivos separados
-          para iniciar el proceso de validación y análisis.
-        </p>
-
-        <a
-          routerLink="/audit/new"
-          class="secondary-action"
-        >
-          Comenzar auditoría
-          <span>→</span>
-        </a>
-
-      </div>
-
-      <div class="welcome-card__visual">
-        <div class="visual-ring visual-ring--outer"></div>
-        <div class="visual-ring visual-ring--inner"></div>
-
-        <div class="visual-center">
-          <span>✓</span>
+<section class="banda">
+  <div class="contenido portada">
+    @switch (estado()) {
+      @case ('error') {
+        <div class="mensaje">
+          <h1>No pudimos cargar los datos</h1>
+          @if (apiConfigured) {
+            <p>El servidor no respondió. Puede estar iniciando; vuelve a intentarlo en unos segundos.</p>
+          } @else {
+            <p>Falta la dirección de la API. Define <code class="codigo">API_URL</code> en <code class="codigo">.env</code> o en las variables del despliegue y vuelve a compilar.</p>
+          }
+          <button type="button" class="btn btn--lima btn--grande" (click)="cargar()">
+            <lucide-icon [img]="iconos.RotateCw" [size]="18" aria-hidden="true" />
+            Reintentar
+          </button>
         </div>
-      </div>
+      }
+      @case ('vacio') {
+        <div class="mensaje">
+          <h1>Aún no hay nada que cotejar</h1>
+          <p>Sube la historia clínica y la prefactura. Al terminar verás qué procedimientos no se facturaron y qué cobros no tienen soporte.</p>
+          <a class="btn btn--lima btn--grande" routerLink="/audit/new">
+            <lucide-icon [img]="iconos.Plus" [size]="18" aria-hidden="true" />
+            Nueva auditoría
+          </a>
+        </div>
+      }
+      @case ('cargando') {
+        <div class="titular" aria-busy="true">
+          <div>
+            <h1><span class="hueso" style="width: min(560px, 80vw)"></span></h1>
+            <p><span class="hueso" style="width: min(420px, 70vw)"></span></p>
+          </div>
+        </div>
+        <div class="hueco-cotejo"><span class="hueso"></span><span class="hueso"></span></div>
+        <span class="sr-only" role="status">Cargando el resumen</span>
+      }
+      @default {
+        @let r = resumen()!;
+        <div class="titular">
+          <div>
+            <h1>{{ n(r.total_inconsistencias) }} de {{ n(r.total_registros) }} registros no&nbsp;cuadran</h1>
+            <p>
+              Cada procedimiento de la historia clínica, frente a su cobro en la prefactura.
+              @if (r.carga_activa) {
+                Carga <span class="codigo">{{ r.carga_activa }}</span>@if (fechaActiva()) {, {{ fechaActiva() }}}.
+              }
+            </p>
+          </div>
 
-    </article>
-
-
-    <article class="status-card">
-
-      <div class="status-card__header">
-
-        <div>
-          <span class="status-card__eyebrow">
-            SISTEMA
-          </span>
-
-          <h2>
-            Estado de servicios
-          </h2>
+          <dl>
+            <div>
+              <dt>Facturado con hallazgos</dt>
+              <dd class="num">{{ dinero(r.valor_inconsistencias) }}</dd>
+            </div>
+            <div>
+              <dt>Atenciones con alerta</dt>
+              <dd class="num">{{ n(r.total_atenciones_con_alerta) }} <small>de {{ n(r.total_atenciones) }}</small></dd>
+            </div>
+            <div>
+              <dt>Registros validados</dt>
+              <dd class="num">{{ pct(r.pct_validado) }}</dd>
+            </div>
+          </dl>
         </div>
 
-        <span class="online-badge">
-          Operativo
-        </span>
+        <app-cotejo [datos]="cotejo()!" [cargaId]="r.carga_activa" />
+      }
+    }
+  </div>
+</section>
 
-      </div>
+@if (estado() === 'ok') {
+  @let r = resumen()!;
 
-      <div class="service-row">
-        <span>Frontend</span>
-        <span class="service-status">
-          <i></i>
-          Disponible
-        </span>
-      </div>
+  <div class="contenido cuerpo">
+    <section aria-labelledby="t-hallazgos" [class.completa]="!sinSoporte().length && !cargandoSoporte()">
+      <h2 id="t-hallazgos">Qué está fallando</h2>
+      <p class="nota-seccion">Un registro puede tener más de un hallazgo.</p>
 
-      <div class="service-row">
-        <span>Data</span>
-        <span
-          class="service-status"
-          [class.service-status--pending]="dataStatus === 'pending'"
-          [class.service-status--danger]="dataStatus === 'error'"
-        >
-          <i></i>
-          @if (dataStatus === 'ok') { Disponible }
-          @else if (dataStatus === 'error') { Sin datos }
-          @else { Verificando… }
-        </span>
-      </div>
-
-      <div class="service-row">
-        <span>API</span>
-        <span
-          class="service-status"
-          [class.service-status--pending]="apiStatus === 'pending'"
-          [class.service-status--danger]="apiStatus === 'error'"
-        >
-          <i></i>
-          @if (apiStatus === 'ok') { Disponible }
-          @else if (apiStatus === 'error') { No disponible }
-          @else { Verificando… }
-        </span>
-      </div>
-
-    </article>
-
-  </section>
-
-
-  <section class="activity-section">
-
-    <div class="section-heading">
-
-      <div>
-        <span>SEGUIMIENTO</span>
-        <h2>Actividad reciente</h2>
-      </div>
-
-      <a routerLink="/audit/history">
-        Ver historial
-      </a>
-
-    </div>
-
-    @if (recentCargas.length > 0) {
-
-      <div class="activity-list">
-        @for (carga of recentCargas; track carga.carga_id) {
-          <article class="activity-item">
-            <strong>{{ carga.carga_id }}</strong>
-            <span>{{ carga.mensaje_usuario }}</span>
-            <small>{{ formatFecha(carga) }}</small>
-          </article>
+      <ul class="ranking">
+        @for (fila of hallazgos(); track fila.codigo) {
+          <li>
+            <a [routerLink]="['/audit/result', r.carga_activa]" [queryParams]="{ alerta: fila.codigo }">
+              <span class="ranking__nombre">{{ fila.etiqueta }}</span>
+              <strong class="num">{{ n(fila.total) }}</strong>
+              <span class="ranking__detalle">{{ fila.descripcion }}</span>
+              <span class="ranking__pista" aria-hidden="true">
+                <i [class.alta]="fila.severidad === 'ALTA'" [style.width.%]="fila.ancho"></i>
+              </span>
+            </a>
+          </li>
         }
-      </div>
+      </ul>
+      <p class="leyenda">
+        <span><i class="alta"></i> Severidad alta</span>
+        <span><i></i> Severidad media</span>
+      </p>
+    </section>
 
-    } @else {
+    @if (cargandoSoporte()) {
+      <section aria-busy="true">
+        <h2><span class="hueso" style="width: 70%"></span></h2>
+        <div class="espera">
+          @for (i of [1, 2, 3, 4, 5, 6]; track i) {
+            <span class="hueso"></span>
+          }
+        </div>
+      </section>
+    } @else if (sinSoporte().length) {
+      <section aria-labelledby="t-soporte">
+        <h2 id="t-soporte">Cobros sin soporte: {{ dinero(valorSinSoporte()) }}</h2>
+        <p class="nota-seccion">Los procedimientos que más valor arriesgan si se radican así.</p>
 
-    <div class="empty-state">
-
-      <div class="empty-state__icon">
-        +
-      </div>
-
-      <h3>
-        Todavía no hay auditorías
-      </h3>
-
-    </div>
-
+        <div class="tabla-marco">
+          <table class="tabla">
+            <thead>
+              <tr>
+                <th>Procedimiento</th>
+                <th class="der">Cobros</th>
+                <th class="der">Valor</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (fila of sinSoporte().slice(0, 6); track fila.cups) {
+                <tr>
+                  <td>
+                    {{ fila.procedimiento }}
+                    <span class="codigo cups">{{ fila.cups }}</span>
+                  </td>
+                  <td class="der">{{ n(fila.cobros) }}</td>
+                  <td class="der valor">{{ dinero(fila.valor) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <a class="enlace" [routerLink]="['/audit/result', r.carga_activa]" [queryParams]="{ alerta: 'SIN_SOPORTE_CLINICO' }">
+          Ver los {{ n(r.por_flag['SIN_SOPORTE_CLINICO']) }} cobros
+          <lucide-icon [img]="iconos.ArrowRight" [size]="16" aria-hidden="true" />
+        </a>
+      </section>
     }
 
-  </section>
+    @if (cargas().length) {
+      <section class="recientes" aria-labelledby="t-recientes">
+        <div class="recientes__cabeza">
+          <h2 id="t-recientes">Últimas cargas</h2>
+          <a class="enlace" routerLink="/audit/history">
+            Ver todas
+            <lucide-icon [img]="iconos.ArrowRight" [size]="16" aria-hidden="true" />
+          </a>
+        </div>
 
-</section>
+        <ul>
+          @for (carga of cargas(); track carga.carga_id) {
+            @let marca = estadoCarga(carga);
+            <li>
+              <a [routerLink]="carga.estado === 'lista' ? ['/audit/result', carga.carga_id] : ['/audit/history']">
+                <span class="codigo">{{ carga.carga_id }}</span>
+                <span class="recientes__mensaje">{{ carga.mensaje_usuario }}</span>
+                <span class="recientes__fecha">{{ fecha(carga.created_at) }}</span>
+                <span class="etiqueta" [class]="marca.clase">{{ marca.texto }}</span>
+              </a>
+            </li>
+          }
+        </ul>
+      </section>
+    }
+  </div>
+}

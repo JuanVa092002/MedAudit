@@ -1,11 +1,22 @@
 <!doctype html>
-<html lang="en">
+<html lang="es">
 <head>
   <meta charset="utf-8">
-  <title>AuditorMedico</title>
+  <title>MedAudit</title>
   <base href="/">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <link rel="icon" type="image/x-icon" href="favicon.ico">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Coteja la historia clínica con la prefactura y encuentra los cobros que no cuadran antes de radicar.">
+  <meta name="theme-color" content="#123440">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <script>
+    // Antes del primer pintado, para que el tema no parpadee.
+    (function () {
+      var tema = null;
+      try { tema = localStorage.getItem('medaudit-tema'); } catch (e) {}
+      if (!tema) tema = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      document.documentElement.dataset.theme = tema;
+    })();
+  </script>
 </head>
 <body>
   <app-root></app-root>

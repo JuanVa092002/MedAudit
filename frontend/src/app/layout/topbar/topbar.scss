@@ -1,0 +1,191 @@
+:host {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: block;
+}
+
+.barra {
+  --foco: #ffffff;
+  background: var(--banda);
+  color: var(--banda-tinta);
+}
+
+.barra__interior {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  max-width: calc(var(--ancho) + 2 * var(--margen));
+  height: var(--barra);
+  margin-inline: auto;
+  padding-inline: var(--margen);
+}
+
+.marca {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  font-size: 1.1875rem;
+  font-stretch: 112%;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-decoration: none;
+}
+
+.secciones {
+  display: flex;
+  gap: 4px;
+
+  a {
+    padding: 8px 14px;
+    border-radius: var(--radio);
+    color: var(--banda-tinta-2);
+    font-size: 0.9375rem;
+    font-weight: 550;
+    text-decoration: none;
+    transition: color var(--rapido) ease-out;
+  }
+
+  .activa {
+    background: var(--banda-realce);
+    color: var(--banda-tinta);
+  }
+}
+
+.solo-movil {
+  display: none;
+}
+
+.acciones {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 40px;
+    border: 0;
+    border-radius: var(--radio);
+    background: transparent;
+    font-size: 0.875rem;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+}
+
+.buscador {
+  padding-inline: 12px;
+  box-shadow: inset 0 0 0 1px var(--banda-linea);
+  color: var(--banda-tinta-2);
+
+  kbd {
+    margin-left: 18px;
+    padding: 2px 6px;
+    border-radius: 5px;
+    background: var(--banda-realce);
+    font: 500 0.75rem/1.4 var(--codigo);
+  }
+}
+
+.salud {
+  padding-inline: 10px;
+  color: var(--banda-tinta-2);
+
+  i {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--banda-tinta-2);
+  }
+}
+
+.salud--ok i {
+  background: #6fd6a3;
+}
+
+.salud--error {
+  color: var(--dif);
+
+  i {
+    background: var(--dif);
+  }
+}
+
+.redondo {
+  width: 40px;
+}
+
+@media (hover: hover) {
+  .secciones a:hover,
+  .acciones button:hover {
+    color: var(--banda-tinta);
+  }
+
+  .acciones button:hover {
+    background: var(--banda-realce);
+  }
+}
+
+@media (max-width: 1120px) {
+  .buscador {
+    width: 40px;
+    padding: 0;
+    box-shadow: none;
+    color: inherit;
+
+    span,
+    kbd {
+      display: none;
+    }
+  }
+}
+
+@media (max-width: 940px) {
+  .salud span {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+}
+
+@media (max-width: 820px) {
+  .marca span {
+    display: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .marca span {
+    display: inline;
+  }
+
+  .nueva {
+    display: none;
+  }
+
+  .secciones {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 30;
+    gap: 0;
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+    background: var(--banda);
+    box-shadow: 0 -1px 0 var(--banda-linea);
+
+    a {
+      display: grid;
+      flex: 1;
+      justify-items: center;
+      gap: 3px;
+      padding: 8px 4px;
+      font-size: 0.8125rem;
+    }
+  }
+
+  .solo-movil {
+    display: inline-grid;
+  }
+}

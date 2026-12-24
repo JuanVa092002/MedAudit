@@ -1,0 +1,100 @@
+<dialog #panel aria-labelledby="t-detalle" (close)="cerrar.emit()" (click)="clicFondo($event)" (keydown)="tecla($event)">
+  @if (visible(); as r) {
+    <article>
+      <header>
+        <div>
+          <p class="codigo">{{ r.id_atencion }}</p>
+          <h2 id="t-detalle">{{ r.descripcion || r.descripcion_servicio_facturado || 'Sin descripción' }}</h2>
+        </div>
+        <button type="button" class="btn btn--llano btn--icono" (click)="cerrar.emit()" aria-label="Cerrar detalle">
+          <lucide-icon [img]="iconos.X" [size]="20" aria-hidden="true" />
+        </button>
+      </header>
+
+      <div class="contenido-panel">
+        <table>
+          <caption class="sr-only">Comparación entre historia clínica y prefactura</caption>
+          <thead>
+            <tr>
+              <td></td>
+              <th scope="col" class="hc" [class.ausente]="!enHistoria()">Historia clínica</th>
+              <th scope="col" class="pf" [class.ausente]="!enPrefactura()">Prefactura</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (fila of filas(); track fila.campo; let primera = $first) {
+              <tr [class.difiere]="fila.difiere">
+                <th scope="row">{{ fila.campo }}</th>
+                @if (enHistoria()) {
+                  <td [class.codigo]="fila.codigo">{{ fila.historia ?? '—' }}</td>
+                } @else if (primera) {
+                  <td class="falta" [attr.rowspan]="filas().length">No hay registro en la historia clínica</td>
+                }
+                @if (enPrefactura()) {
+                  <td [class.codigo]="fila.codigo">
+                    {{ fila.prefactura ?? '—' }}
+                    @if (fila.difiere) {
+                      <span class="marca">Difiere</span>
+                    }
+                  </td>
+                } @else if (primera) {
+                  <td class="falta" [attr.rowspan]="filas().length">No aparece en la prefactura</td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+
+        <section>
+          @if (hallazgos().length) {
+            <h3>{{ hallazgos().length === 1 ? 'Hallazgo' : hallazgos().length + ' hallazgos' }}</h3>
+            <ul class="hallazgos">
+              @for (hallazgo of hallazgos(); track hallazgo.codigo) {
+                <li>
+                  <p class="tipo">
+                    <strong>{{ hallazgo.etiqueta }}</strong>
+                    @if (hallazgo.severidad; as nivel) {
+                      <span class="etiqueta" [class.etiqueta--alta]="nivel === 'ALTA'" [class.etiqueta--media]="nivel === 'MEDIA'">
+                        Severidad {{ severidadTexto(nivel).toLowerCase() }}
+                      </span>
+                    }
+                  </p>
+                  <p>{{ hallazgo.justificacion || 'Sin justificación disponible.' }}</p>
+                  @if (hallazgo.accion) {
+                    <p class="accion"><strong>Qué hacer:</strong> {{ hallazgo.accion }}</p>
+                  }
+                </li>
+              }
+            </ul>
+          } @else {
+            <p class="aviso cuadra">Cuadra en ambas partes. Puede radicarse sin observaciones.</p>
+          }
+        </section>
+
+        <section>
+          <h3>La atención</h3>
+          <dl>
+            @for (fila of contexto(); track fila.campo) {
+              <div>
+                <dt>{{ fila.campo }}</dt>
+                <dd>{{ fila.valor }}</dd>
+              </div>
+            }
+          </dl>
+        </section>
+      </div>
+
+      <footer>
+        <span class="num">{{ n(posicion()) }} de {{ n(total()) }}</span>
+        <button type="button" class="btn" [disabled]="posicion() <= 1" (click)="mover.emit(-1)" aria-keyshortcuts="ArrowLeft">
+          <lucide-icon [img]="iconos.ChevronLeft" [size]="17" aria-hidden="true" />
+          Anterior
+        </button>
+        <button type="button" class="btn" [disabled]="posicion() >= total()" (click)="mover.emit(1)" aria-keyshortcuts="ArrowRight">
+          Siguiente
+          <lucide-icon [img]="iconos.ChevronRight" [size]="17" aria-hidden="true" />
+        </button>
+      </footer>
+    </article>
+  }
+</dialog>

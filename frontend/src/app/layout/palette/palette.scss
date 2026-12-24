@@ -1,0 +1,91 @@
+dialog {
+  width: min(600px, calc(100vw - 32px));
+  max-width: none;
+  margin: 14vh auto auto;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  border-radius: var(--radio-l);
+  background: var(--superficie);
+  box-shadow: var(--sombra-flota);
+  color: var(--tinta);
+}
+
+dialog::backdrop {
+  background: rgb(9 24 30 / 0.5);
+}
+
+.caja {
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.entrada {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--linea);
+  color: var(--tinta-3);
+}
+
+input {
+  flex: 1;
+  min-width: 0;
+  height: 56px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--tinta);
+  font-size: 1.0625rem;
+
+  &::placeholder {
+    color: var(--tinta-3);
+  }
+}
+
+kbd {
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: var(--hundido);
+  font: 500 0.75rem/1.5 var(--codigo);
+}
+
+ul {
+  max-height: min(400px, 55vh);
+  overflow-y: auto;
+  padding: 8px;
+}
+
+li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+
+  lucide-icon {
+    color: var(--tinta-3);
+  }
+
+  span {
+    flex: 1;
+    min-width: 0;
+  }
+
+  small {
+    color: var(--tinta-3);
+    font: 400 0.8125rem var(--codigo);
+  }
+}
+
+.elegido {
+  background: var(--hundido);
+}
+
+.nada {
+  color: var(--tinta-2);
+  cursor: default;
+}

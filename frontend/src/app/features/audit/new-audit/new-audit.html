@@ -1,244 +1,123 @@
-<section class="new-audit">
+<section class="banda">
+  <div class="contenido cabecera">
+    <h1>Nueva auditoría</h1>
+    <p>Sube los datos y cotejamos cada procedimiento de la historia clínica con su cobro.</p>
+  </div>
+</section>
 
-  <header class="page-heading">
-
-    <div>
-      <span class="eyebrow">
-        NUEVA AUDITORÍA
-      </span>
-
-      <h1>
-        Preparar auditoría clínica
-      </h1>
-
-      <p>
-        Selecciona cómo deseas proporcionar la información
-        para iniciar el proceso de auditoría.
-      </p>
+<div class="contenido cuerpo">
+  <div class="carga">
+    <div class="modos" role="radiogroup" aria-label="Cómo están tus datos">
+      <button type="button" role="radio" [attr.aria-checked]="modo() === 'unified'" (click)="elegirModo('unified')">
+        <strong>Un solo archivo</strong>
+        <span>La base ya viene consolidada</span>
+      </button>
+      <button type="button" role="radio" [attr.aria-checked]="modo() === 'separated'" (click)="elegirModo('separated')">
+        <strong>Cuatro bases</strong>
+        <span>Las unimos por atención y CUPS</span>
+      </button>
     </div>
 
-    <button
-      type="button"
-      class="back-button"
-      (click)="goBack()"
-    >
-      ← Volver
-    </button>
-
-  </header>
-
-
-  <section class="mode-selection">
-
-    <button
-      type="button"
-      class="mode-card"
-      [class.mode-card--active]="inputMode === 'unified'"
-      (click)="selectMode('unified')"
-    >
-
-      <span class="mode-card__icon">
-        ▦
-      </span>
-
-      <span class="mode-card__content">
-
-        <strong>
-          Dataset unificado
-        </strong>
-
-        <span>
-          Carga una única base de datos ya consolidada.
-        </span>
-
-      </span>
-
-      <span class="mode-card__radio">
-        {{ inputMode === 'unified' ? '✓' : '' }}
-      </span>
-
-    </button>
-
-
-    <button
-      type="button"
-      class="mode-card"
-      [class.mode-card--active]="inputMode === 'separated'"
-      (click)="selectMode('separated')"
-    >
-
-      <span class="mode-card__icon">
-        ⧉
-      </span>
-
-      <span class="mode-card__content">
-
-        <strong>
-          Bases independientes
-        </strong>
-
-        <span>
-          Carga las cuatro bases originales por separado.
-        </span>
-
-      </span>
-
-      <span class="mode-card__radio">
-        {{ inputMode === 'separated' ? '✓' : '' }}
-      </span>
-
-    </button>
-
-  </section>
-
-
-  @if (inputMode === 'unified') {
-
-    <section class="upload-section">
-
-      <div class="section-heading">
-
-        <div>
-          <span class="eyebrow">
-            DATASET
-          </span>
-
-          <h2>
-            Dataset unificado
-          </h2>
-
-          <p>
-            Selecciona el archivo consolidado que será enviado
-            al proceso de auditoría.
-          </p>
+    @if (modo() === 'unified') {
+      @if (unificado(); as archivo) {
+        <div class="archivo">
+          <lucide-icon [img]="iconos.FileSpreadsheet" [size]="28" [strokeWidth]="1.5" aria-hidden="true" />
+          <div>
+            <strong>{{ archivo.name }}</strong>
+            <span class="num">
+              @if (vistas().unified; as vista) {
+                {{ n(vista.registros) }} registros, {{ vista.columnas }} columnas, {{ tamano(archivo.size) }}
+              } @else {
+                {{ tamano(archivo.size) }}
+              }
+            </span>
+          </div>
+          <button type="button" class="btn btn--llano btn--icono" (click)="quitarUnificado()" aria-label="Quitar archivo">
+            <lucide-icon [img]="iconos.X" [size]="18" aria-hidden="true" />
+          </button>
         </div>
-
-      </div>
-
-
+      } @else {
+        <app-file-dropzone titulo="Arrastra aquí el CSV consolidado" ayuda="Hasta 10 MB" (archivos)="recibirUnificado($event)" />
+      }
+    } @else {
       <app-file-dropzone
-        label="Dataset unificado"
-        description="CSV o XLSX · Máximo 10 MB"
-        [showHeader]="false"
-        (fileValidated)="onUnifiedFile($event)"
+        titulo="Arrastra los cuatro CSV a la vez"
+        ayuda="Los reconocemos por su nombre. Hasta 10 MB cada uno."
+        [multiple]="true"
+        [compacta]="true"
+        (archivos)="recibirSeparados($event)"
       />
 
-    </section>
-
-  }
-
-
-  @if (inputMode === 'separated') {
-
-    <section class="upload-section">
-
-      <div class="section-heading">
-
-        <div>
-          <span class="eyebrow">
-            BASES DE DATOS
-          </span>
-
-          <h2>
-            Cargar bases independientes
-          </h2>
-
-          <p>
-            Proporciona las cuatro bases necesarias para
-            realizar la integración de los datos.
-          </p>
-        </div>
-
-        <div class="upload-counter">
-          <strong>
-            {{ getUploadedCount() }}/4
-          </strong>
-
-          <span>
-            bases cargadas
-          </span>
-        </div>
-
-      </div>
-
-
-      <div class="datasets-grid">
-
-        @for (dataset of datasets; track dataset.type) {
-
-          <article class="dataset-card">
-
-            <div class="dataset-card__header">
-
-              <div>
-                <h3>
-                  {{ dataset.label }}
-                </h3>
-
-                <p>
-                  {{ dataset.description }}
-                </p>
-              </div>
-
-              @if (separatedFiles[dataset.type]) {
-
-                <span class="dataset-card__check">
-                  ✓
-                </span>
-
-              }
-
-            </div>
-
-            <app-file-dropzone
-              [label]="dataset.label"
-              description="CSV o XLSX · Máximo 10 MB"
-              [showHeader]="false"
-              (fileValidated)="onDatasetFile(dataset.type, $event)"
+      <ul class="bases">
+        @for (base of bases; track base.tipo) {
+          @let archivo = separados()[base.tipo];
+          @let vista = vistas()[base.tipo];
+          <li>
+            <lucide-icon
+              [class.hecho]="archivo"
+              [img]="archivo ? iconos.CircleCheck : iconos.CircleDashed"
+              [size]="22"
+              aria-hidden="true"
             />
-
-          </article>
-
+            <div>
+              <strong>{{ base.nombre }}</strong>
+              @if (archivo) {
+                <span class="num">{{ archivo.name }}@if (vista) {, {{ n(vista.registros) }} registros}</span>
+              } @else {
+                <span>{{ base.contenido }}</span>
+              }
+            </div>
+            @if (archivo) {
+              <button type="button" class="btn btn--llano btn--icono" (click)="quitarBase(base.tipo)" [attr.aria-label]="'Quitar ' + base.nombre">
+                <lucide-icon [img]="iconos.X" [size]="18" aria-hidden="true" />
+              </button>
+            } @else {
+              <label class="btn">
+                Elegir
+                <span class="sr-only">archivo de {{ base.nombre }}</span>
+                <input type="file" class="sr-only" accept=".csv,text/csv" (change)="recibirBase(base.tipo, $event)" />
+              </label>
+            }
+          </li>
         }
+      </ul>
+    }
 
-      </div>
-
-    </section>
-
-  }
-
-
-  <footer class="audit-actions">
-
-    <div>
-
-      @if (inputMode === 'separated') {
-
-        <span class="progress-text">
-          {{ getUploadedCount() }} de 4 bases preparadas
-        </span>
-
-      } @else {
-
-        <span class="progress-text">
-          {{ unifiedFile ? 'Archivo preparado' : 'Archivo pendiente' }}
-        </span>
-
+    <div role="alert">
+      @for (error of errores(); track $index) {
+        <p class="aviso aviso--error">
+          <lucide-icon [img]="iconos.CircleAlert" [size]="19" aria-hidden="true" />
+          {{ error }}
+        </p>
       }
-
     </div>
 
+    <div class="pie">
+      <p aria-live="polite">
+        @if (listo()) {
+          Todo listo para empezar.
+        } @else if (modo() === 'separated') {
+          {{ cargados() }} de 4 bases cargadas.
+        } @else {
+          Falta el archivo.
+        }
+      </p>
+      <button type="button" class="btn btn--principal btn--grande" [disabled]="!listo()" (click)="iniciar()">
+        Iniciar auditoría
+        <lucide-icon [img]="iconos.ArrowRight" [size]="18" aria-hidden="true" />
+      </button>
+    </div>
+  </div>
 
-    <button
-      type="button"
-      class="continue-button"
-      [disabled]="!canContinue()"
-      (click)="continueAudit()"
-    >
-      Continuar
-      <span>→</span>
-    </button>
-
-  </footer>
-
-</section>
+  <aside aria-labelledby="t-comprueba">
+    <h2 id="t-comprueba">Qué comprobamos</h2>
+    <dl>
+      @for (item of comprobaciones; track item.codigo) {
+        <div>
+          <dt>{{ item.etiqueta }}</dt>
+          <dd>{{ item.descripcion }}</dd>
+        </div>
+      }
+    </dl>
+  </aside>
+</div>

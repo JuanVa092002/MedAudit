@@ -1,0 +1,58 @@
+<header class="barra">
+  <div class="barra__interior">
+    <a class="marca" routerLink="/home" aria-label="MedAudit, ir al inicio">
+      <svg viewBox="0 0 28 20" width="34" height="24" aria-hidden="true">
+        <rect width="21" height="8.5" rx="2" fill="var(--hc)" />
+        <rect x="7" y="11.5" width="21" height="8.5" rx="2" fill="var(--pf)" />
+      </svg>
+      <span>MedAudit</span>
+    </a>
+
+    <nav class="secciones" aria-label="Principal">
+      @for (seccion of secciones; track seccion.ruta) {
+        <a [routerLink]="seccion.ruta" routerLinkActive="activa" ariaCurrentWhenActive="page">
+          <lucide-icon class="solo-movil" [img]="seccion.icono" [size]="20" aria-hidden="true" />
+          {{ seccion.texto }}
+        </a>
+      }
+      <a class="solo-movil" routerLink="/audit/new" routerLinkActive="activa" ariaCurrentWhenActive="page">
+        <lucide-icon [img]="iconos.Plus" [size]="20" aria-hidden="true" />
+        Nueva
+      </a>
+    </nav>
+
+    <div class="acciones">
+      <button type="button" class="buscador" (click)="buscar.emit()" aria-label="Buscar atención o acción" aria-keyshortcuts="Control+K Meta+K">
+        <lucide-icon [img]="iconos.Search" [size]="17" aria-hidden="true" />
+        <span>Buscar</span>
+        <kbd>{{ teclaAtajo }}</kbd>
+      </button>
+
+      <button
+        type="button"
+        class="salud"
+        [class.salud--ok]="salud.estado() === 'ok'"
+        [class.salud--error]="salud.estado() === 'error'"
+        (click)="salud.verificar()"
+        [title]="'Volver a verificar' + (salud.version() ? ' (versión ' + salud.version() + ')' : '')"
+      >
+        <i aria-hidden="true"></i>
+        <span aria-live="polite">{{ textoSalud }}</span>
+      </button>
+
+      <button
+        type="button"
+        class="redondo"
+        (click)="tema.alternar()"
+        [attr.aria-label]="tema.actual() === 'dark' ? 'Usar tema claro' : 'Usar tema oscuro'"
+      >
+        <lucide-icon [img]="tema.actual() === 'dark' ? iconos.Sun : iconos.Moon" [size]="18" aria-hidden="true" />
+      </button>
+
+      <a class="btn btn--lima nueva" routerLink="/audit/new">
+        <lucide-icon [img]="iconos.Plus" [size]="18" [strokeWidth]="2.5" aria-hidden="true" />
+        Nueva auditoría
+      </a>
+    </div>
+  </div>
+</header>

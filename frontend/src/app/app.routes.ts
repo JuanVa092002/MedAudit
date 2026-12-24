@@ -1,62 +1,52 @@
 import { Routes } from '@angular/router';
 
-import { Shell } from '@layout/shell/shell';  
-import { Home } from '@features/home/home';
-import { NewAudit } from '@features/audit/new-audit/new-audit';
-import { Processing } from '@features/audit/processing/processing';
-import { History } from '@features/audit/history/history';
-import { Result } from '@features/audit/result/result';
-import { Analytics } from '@features/analytics/analytics';
+import { Shell } from '@layout/shell/shell';
 
 export const routes: Routes = [
   {
     path: '',
     component: Shell,
     children: [
-
-      {
-        path: '',
-        redirectTo: 'home',
-        pathMatch: 'full'
-      },
-
+      { path: '', redirectTo: 'home', pathMatch: 'full' },
       {
         path: 'home',
-        component: Home
+        title: 'Inicio · MedAudit',
+        loadComponent: () => import('@features/home/home').then((m) => m.Home),
       },
-
       {
         path: 'audit',
         children: [
-
           {
             path: 'new',
-            component: NewAudit
+            title: 'Nueva auditoría · MedAudit',
+            loadComponent: () => import('@features/audit/new-audit/new-audit').then((m) => m.NewAudit),
           },
-
           {
             path: 'processing',
-            component: Processing
+            title: 'Procesando · MedAudit',
+            loadComponent: () => import('@features/audit/processing/processing').then((m) => m.Processing),
           },
-
-          {
-            path: 'result',
-            component: Result
-          },
-
           {
             path: 'history',
-            component: History
-          }
-
-        ]
+            title: 'Auditorías · MedAudit',
+            loadComponent: () => import('@features/audit/history/history').then((m) => m.History),
+          },
+          // Los filtros viven en la URL: ?alerta=&eps=&atencion=&estado=&page=
+          {
+            path: 'result/:id',
+            title: 'Resultado · MedAudit',
+            loadComponent: () => import('@features/audit/result/result').then((m) => m.Result),
+          },
+          { path: 'result', redirectTo: 'history', pathMatch: 'full' },
+        ],
       },
-
       {
         path: 'analytics',
-        component: Analytics
-      }
-
-    ]
-  }
+        title: 'Analytics · MedAudit',
+        data: { marco: true },
+        loadComponent: () => import('@features/analytics/analytics').then((m) => m.Analytics),
+      },
+      { path: '**', redirectTo: 'home' },
+    ],
+  },
 ];

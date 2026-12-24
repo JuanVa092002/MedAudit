@@ -1,33 +1,38 @@
-.app-shell {
-  display: flex;
-  min-height: 100vh;
-  width: 100%;
-  background: var(--color-background);
+:host {
+  display: block;
+  min-height: 100dvh;
 }
 
-.main-area {
-  display: flex;
-  flex-direction: column;
-
-  width: calc(100% - var(--sidebar-width));
-  min-height: 100vh;
-
-  margin-left: var(--sidebar-width);
+main {
+  min-height: calc(100dvh - var(--barra));
+  outline: none;
 }
 
-.page-content {
-  flex: 1;
-  padding: 32px 40px 48px;
+.marco {
+  padding: 24px clamp(12px, 2vw, 24px) 0;
+  background: var(--hundido);
 }
 
-@media (max-width: 900px) {
+.saltar {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  z-index: 60;
+  padding: 10px 16px;
+  border-radius: var(--radio);
+  background: var(--pf);
+  color: #10242c;
+  font-weight: 600;
+  translate: 0 -200%;
 
-  .main-area {
-    width: 100%;
-    margin-left: 0;
+  &:focus {
+    translate: 0 0;
   }
+}
 
-  .page-content {
-    padding: 24px;
+/* Espacio para la barra inferior del móvil */
+@media (max-width: 760px) {
+  main {
+    padding-bottom: calc(72px + env(safe-area-inset-bottom));
   }
 }

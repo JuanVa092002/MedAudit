@@ -1,0 +1,43 @@
+<dialog #dialogo aria-label="Buscar" (close)="abierta.set(false)" (click)="clicFondo($event)">
+  <div class="caja">
+    <label class="entrada">
+      <lucide-icon [img]="SearchIcon" [size]="19" aria-hidden="true" />
+      <input
+        type="text"
+        role="combobox"
+        aria-expanded="true"
+        aria-controls="paleta-lista"
+        [attr.aria-activedescendant]="comandos().length ? 'cmd-' + indice() : null"
+        aria-label="Buscar atención, carga o acción"
+        placeholder="Atención, carga o acción. Prueba con 42"
+        autocomplete="off"
+        spellcheck="false"
+        [value]="consulta()"
+        (input)="escribir($event)"
+        (keydown)="tecla($event)"
+      />
+      <kbd>Esc</kbd>
+    </label>
+
+    <ul id="paleta-lista" role="listbox" aria-label="Resultados">
+      @for (comando of comandos(); track comando.id; let i = $index) {
+        <li
+          role="option"
+          [id]="'cmd-' + i"
+          [attr.aria-selected]="i === indice()"
+          [class.elegido]="i === indice()"
+          (pointermove)="indice.set(i)"
+          (click)="elegir(comando)"
+        >
+          <lucide-icon [img]="comando.icono" [size]="18" aria-hidden="true" />
+          <span>{{ comando.texto }}</span>
+          @if (comando.detalle) {
+            <small>{{ comando.detalle }}</small>
+          }
+        </li>
+      } @empty {
+        <li class="nada">Nada coincide con «{{ consulta() }}».</li>
+      }
+    </ul>
+  </div>
+</dialog>

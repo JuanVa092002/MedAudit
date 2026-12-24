@@ -1,6 +1,6 @@
 export const environment = {
   production: true,
-  apiUrl: 'https://medic-auditor-api.n3vers4ydie.qzz.io/api/v1',
-  healthUrl: 'https://medic-auditor-api.n3vers4ydie.qzz.io/health',
+  apiUrl: 'https://api-medic-auditor.proovian.dpdns.org/api/v1',
+  healthUrl: 'https://api-medic-auditor.proovian.dpdns.org/health',
   apiConfigured: true,
 };

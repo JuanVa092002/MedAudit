@@ -1,0 +1,61 @@
+@let d = datos();
+
+@if (mini()) {
+  <div class="lienzo" role="img" [attr.aria-label]="resumen()" [style.grid-template-columns]="columnas()">
+    <i class="hc"></i>
+    <i class="hc-ok"></i>
+    <i class="pf-ok"></i>
+    <i class="dif"></i>
+    <i class="pf"></i>
+  </div>
+} @else {
+  <figure>
+    <figcaption class="sr-only">{{ resumen() }}</figcaption>
+
+    <div class="notas notas--arriba">
+      @if (d.soloHistoria) {
+        <a class="nota nota--hc" [routerLink]="['/audit/result', cargaId()]" [queryParams]="{ alerta: 'NO_FACTURADO' }">
+          <strong class="num">{{ n(d.soloHistoria) }}</strong>
+          <span>realizados sin facturar</span>
+        </a>
+      }
+      @if (d.conDiferencias) {
+        <a
+          class="nota nota--dif"
+          [style.margin-right]="'calc(' + (d.soloPrefactura / d.total) * 100 + '% + 3px)'"
+          [routerLink]="['/audit/result', cargaId()]"
+          [queryParams]="{ alerta: 'INCONSISTENTE', estado: 'COINCIDE' }"
+        >
+          <strong class="num">{{ n(d.conDiferencias) }}</strong>
+          <span>facturados con diferencias</span>
+        </a>
+      }
+    </div>
+
+    <div class="lienzo" [style.grid-template-columns]="columnas()" aria-hidden="true">
+      <i class="hc"></i>
+      <span class="hc-ok"><b>Historia clínica</b> <em class="num">{{ n(d.enHistoria) }} procedimientos</em></span>
+      <span class="pf-ok"><b>Prefactura</b> <em class="num">{{ n(d.enPrefactura) }} cobros</em></span>
+      <i class="dif"></i>
+      <i class="pf"></i>
+    </div>
+
+    <div class="notas notas--abajo">
+      <a
+        class="nota nota--ok"
+        [style.margin-left]="'calc(' + (d.soloHistoria / d.total) * 100 + '% + 3px)'"
+        [routerLink]="['/audit/result', cargaId()]"
+        [queryParams]="{ alerta: 'CONSISTENTE' }"
+      >
+        <strong class="num">{{ n(d.cuadran) }}</strong>
+        <span>cuadran en ambas partes</span>
+      </a>
+      @if (d.soloPrefactura) {
+        <a class="nota nota--pf" [routerLink]="['/audit/result', cargaId()]" [queryParams]="{ alerta: 'SIN_SOPORTE_CLINICO' }">
+          <strong class="num">{{ n(d.soloPrefactura) }}</strong>
+          <span>cobrados sin soporte clínico</span>
+        </a>
+      }
+    </div>
+  </figure>
+}

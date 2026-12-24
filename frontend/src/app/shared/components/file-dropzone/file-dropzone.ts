@@ -1,109 +1,46 @@
-import { Component, EventEmitter, Input, Output, inject} from '@angular/core';
-import { FileValidation } from '@core/services/file-validation';
-import type { FileValidationResult } from '@core/services/file-validation';
+import { Component, input, output, signal } from '@angular/core';
+import { LucideAngularModule, Upload } from 'lucide-angular';
 
+/** Zona para soltar o elegir archivos. Solo los entrega; validar es del padre. */
 @Component({
   selector: 'app-file-dropzone',
-  standalone: true,
+  imports: [LucideAngularModule],
   templateUrl: './file-dropzone.html',
-  styleUrl: './file-dropzone.scss'
+  styleUrl: './file-dropzone.scss',
 })
 export class FileDropzone {
+  readonly titulo = input.required<string>();
+  readonly ayuda = input('');
+  readonly multiple = input(false);
+  readonly compacta = input(false);
 
-  @Input({ required: true })
-  label!: string;
+  readonly archivos = output<File[]>();
 
-  @Input()
-  description = 'CSV o XLSX · Máximo 10 MB';
+  protected readonly encima = signal(false);
+  protected readonly UploadIcon = Upload;
 
-  @Input()
-  showHeader = true;
-
-  @Output()
-  fileValidated = new EventEmitter<FileValidationResult>();
-
-  private readonly fileValidation = inject(FileValidation);
-
-  state: 'empty' | 'validating' | 'valid' | 'invalid' = 'empty';
-
-  selectedFile: File | null = null;
-
-  errorMessage: string | null = null;
-
-  onFileSelected(event: Event): void {
-
-    const input = event.target as HTMLInputElement;
-
-    const file = input.files?.[0] ?? null;
-
-    this.validateFile(file);
-
-    // Permite volver a seleccionar el mismo archivo
-    input.value = '';
+  protected elegir(evento: Event): void {
+    const campo = evento.target as HTMLInputElement;
+    this.emitir(campo.files);
+    // Permite volver a elegir el mismo archivo.
+    campo.value = '';
   }
 
-  onDragOver(event: DragEvent): void {
-
-    event.preventDefault();
-    event.stopPropagation();
+  protected arrastrar(evento: DragEvent): void {
+    evento.preventDefault();
+    this.encima.set(true);
   }
 
-  onDrop(event: DragEvent): void {
-
-    event.preventDefault();
-    event.stopPropagation();
-
-    const file = event.dataTransfer?.files?.[0] ?? null;
-
-    this.validateFile(file);
+  protected soltar(evento: DragEvent): void {
+    evento.preventDefault();
+    this.encima.set(false);
+    this.emitir(evento.dataTransfer?.files ?? null);
   }
 
-  removeFile(): void {
-
-    this.selectedFile = null;
-    this.errorMessage = null;
-    this.state = 'empty';
-
-    this.fileValidated.emit({
-      valid: false,
-      file: null,
-      extension: null,
-      errors: []
-    });
-  }
-
-  private validateFile(file: File | null): void {
-
-    this.errorMessage = null;
-
-    const result = this.fileValidation.validate(file);
-
-    if (result.valid && result.file) {
-
-      this.selectedFile = result.file;
-      this.state = 'valid';
-
-    } else {
-
-      this.selectedFile = null;
-      this.state = 'invalid';
-
-      this.errorMessage = result.errors[0] ?? 'No se pudo validar el archivo.';
+  private emitir(lista: FileList | null): void {
+    const archivos = Array.from(lista ?? []);
+    if (archivos.length) {
+      this.archivos.emit(this.multiple() ? archivos : archivos.slice(0, 1));
     }
-
-    this.fileValidated.emit(result);
-  }
-
-  formatFileSize(bytes: number): string {
-
-    if (bytes < 1024) {
-      return `${bytes} B`;
-    }
-
-    if (bytes < 1024 * 1024) {
-      return `${(bytes / 1024).toFixed(1)} KB`;
-    }
-
-    return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
   }
 }

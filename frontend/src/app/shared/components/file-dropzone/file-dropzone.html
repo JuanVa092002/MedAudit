@@ -1,127 +1,18 @@
-<div class="file-field">
-
-  @if (showHeader) {
-
-    <div class="file-field__header">
-      <div>
-
-        <span class="file-field__label">
-          {{ label }}
-        </span>
-
-      </div>
-    </div>
-
-  }
-
-  <span class="file-field__description">
-    {{ description }}
+<label
+  class="zona"
+  [class.zona--encima]="encima()"
+  [class.zona--compacta]="compacta()"
+  (dragover)="arrastrar($event)"
+  (dragleave)="encima.set(false)"
+  (drop)="soltar($event)"
+>
+  <input type="file" class="sr-only" accept=".csv,text/csv" [multiple]="multiple()" (change)="elegir($event)" />
+  <lucide-icon [img]="UploadIcon" [size]="compacta() ? 20 : 28" [strokeWidth]="1.75" aria-hidden="true" />
+  <span class="texto">
+    <strong>{{ encima() ? 'Suelta para cargar' : titulo() }}</strong>
+    @if (ayuda()) {
+      <span>{{ ayuda() }}</span>
+    }
   </span>
-
-  @if (state === 'empty' || state === 'invalid') {
-
-    <label
-      class="dropzone"
-      [class.dropzone--error]="state === 'invalid'"
-      (dragover)="onDragOver($event)"
-      (drop)="onDrop($event)"
-    >
-
-      <input
-        type="file"
-        accept=".csv,.xlsx"
-        (change)="onFileSelected($event)"
-      />
-
-      <div class="dropzone__icon">
-        ↑
-      </div>
-
-      <div class="dropzone__content">
-
-        <strong>
-          Selecciona un archivo
-        </strong>
-
-        <span>
-          o arrástralo aquí
-        </span>
-
-      </div>
-
-    </label>
-
-  }
-
-
-  @if (state === 'validating') {
-
-    <div class="file-status file-status--loading">
-
-      <div class="file-status__spinner"></div>
-
-      <div>
-        <strong>
-          Validando archivo
-        </strong>
-
-        <span>
-          Comprobando formato y tamaño...
-        </span>
-      </div>
-
-    </div>
-
-  }
-
-
-  @if (state === 'valid' && selectedFile) {
-
-    <div class="file-status file-status--success">
-
-      <div class="file-status__icon">
-        ✓
-      </div>
-
-      <div class="file-status__content">
-
-        <strong>
-          {{ selectedFile.name }}
-        </strong>
-
-        <span>
-          {{ formatFileSize(selectedFile.size) }}
-        </span>
-
-      </div>
-
-      <button
-        type="button"
-        class="file-status__remove"
-        (click)="removeFile()"
-      >
-        ×
-      </button>
-
-    </div>
-
-  }
-
-
-  @if (state === 'invalid' && errorMessage) {
-
-    <div class="file-error">
-
-      <span class="file-error__icon">
-        !
-      </span>
-
-      <span>
-        {{ errorMessage }}
-      </span>
-
-    </div>
-
-  }
-
-</div>
+  <span class="btn" aria-hidden="true">{{ multiple() ? 'Elegir archivos' : 'Elegir archivo' }}</span>
+</label>

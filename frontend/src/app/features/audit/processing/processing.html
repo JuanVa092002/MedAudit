@@ -1,270 +1,77 @@
-<section class="processing-page">
-
-  <div class="processing-header">
-
-    <span class="eyebrow">
-      AUDITORÍA CLÍNICA
-    </span>
-
-    <h1>
-      @if (!isProcessing && !isCompleted) {
-        Auditoría preparada
-      } @else if (isProcessing) {
-        Procesando auditoría
-      } @else {
-        Auditoría completada
-      }
-    </h1>
-
-    <p>
-      @if (!isProcessing && !isCompleted) {
-        La información está lista para iniciar el proceso de auditoría.
-      } @else if (isProcessing) {
-        Estamos procesando la información paso a paso. No cierres esta ventana.
-      } @else {
-        El proceso de auditoría terminó correctamente.
-      }
-    </p>
-
-    @if (errorMessage) {
-      <p class="processing-error">
-        {{ errorMessage }}
-      </p>
-    }
-
-  </div>
-
-
-  @if (!isProcessing && !isCompleted) {
-
-    <section class="ready-card">
-
-      <div class="ready-card__icon">
-        <span>✓</span>
-      </div>
-
-      <div class="ready-card__content">
-
-        <span class="ready-card__eyebrow">
-          INFORMACIÓN PREPARADA
-        </span>
-
-        <h2>
-          Todo listo para comenzar
-        </h2>
-
-        <p>
-          Los archivos superaron las validaciones iniciales
-          realizadas por el frontend.
-        </p>
-
-      </div>
-
-      <div class="ready-card__actions">
-
-        <button
-          type="button"
-          class="button button--secondary"
-          (click)="cancel()"
-        >
-          Cancelar
-        </button>
-
-        <button
-          type="button"
-          class="button button--primary"
-          (click)="startProcessing()"
-        >
-          <span>
-            Iniciar auditoría
-          </span>
-
-          <span class="button__arrow">
-            →
-          </span>
-        </button>
-
-      </div>
-
-    </section>
-
-  }
-
-
-  @if (isProcessing || isCompleted) {
-
-    <section class="pipeline-card">
-
-      <header class="pipeline-header">
-
-        <div>
-
-          <span class="pipeline-header__eyebrow">
-            PROCESAMIENTO
-          </span>
-
-          <h2>
-            @if (isCompleted) {
-              Proceso finalizado
-            } @else {
-              Analizando información
-            }
-          </h2>
-
-        </div>
-
-        <strong class="pipeline-progress">
-          {{ getProgress() }}%
-        </strong>
-
-      </header>
-
-
-      <div class="progress-track">
-
-        <div
-          class="progress-track__bar"
-          [style.width.%]="getProgress()"
-        ></div>
-
-      </div>
-
-
-      <div class="pipeline-list">
-
-        @for (stage of stages; track stage.id; let i = $index) {
-
-          <article
-            class="pipeline-stage"
-            [class.pipeline-stage--active]="stage.status === 'active'"
-            [class.pipeline-stage--completed]="stage.status === 'completed'"
-          >
-
-            <div class="pipeline-stage__indicator">
-
-              @if (stage.status === 'completed') {
-
-                <span>✓</span>
-
-              } @else if (stage.status === 'active') {
-
-                <span class="stage-spinner"></span>
-
-              } @else {
-
-                <span class="stage-number">
-                  {{ i + 1 }}
-                </span>
-
-              }
-
-            </div>
-
-
-            <div class="pipeline-stage__content">
-
-              <strong>
-                {{ stage.title }}
-              </strong>
-
-              <span>
-                {{ stage.description }}
-              </span>
-
-            </div>
-
-
-            <div class="pipeline-stage__status">
-
-              @if (stage.status === 'completed') {
-
-                <span class="status status--completed">
-                  Completado
-                </span>
-
-              } @else if (stage.status === 'active') {
-
-                <span class="status status--active">
-                  Procesando
-                </span>
-
-              } @else {
-
-                <span class="status status--pending">
-                  Pendiente
-                </span>
-
-              }
-
-            </div>
-
-          </article>
-
+<section class="banda">
+  <div class="contenido cabecera">
+    <div class="titular">
+      <h1>
+        @switch (estado()) {
+          @case ('procesando') { Cotejando tus datos }
+          @case ('completada') { Auditoría completada }
+          @case ('error') { La auditoría se detuvo }
         }
+      </h1>
+      <p class="num cifras" aria-hidden="true">{{ progreso() }} % <span>{{ tiempo() }}</span></p>
+    </div>
 
-      </div>
+    <!-- Las dos fuentes se acercan a medida que avanza el cotejo -->
+    <div
+      class="cruce"
+      [class.cruce--error]="estado() === 'error'"
+      [style.--separacion]="(1 - progreso() / 100) * 36 + '%'"
+      role="progressbar"
+      aria-label="Avance de la auditoría"
+      aria-valuemin="0"
+      aria-valuemax="100"
+      [attr.aria-valuenow]="progreso()"
+    >
+      <span class="hc">Historia clínica</span>
+      <span class="pf">Prefactura</span>
+    </div>
 
+    @if (estado() !== 'error') {
+      <p aria-live="polite">{{ mensaje() ?? 'Subiendo archivos…' }}</p>
+    }
+  </div>
+</section>
 
-      @if (isProcessing) {
-
-        <footer class="pipeline-footer">
-
-          <div class="pipeline-footer__notice">
-
-            <span class="pipeline-footer__dot"></span>
-
-            <span>
-              El procesamiento está en curso
-            </span>
-
-          </div>
-
-          <button
-            type="button"
-            class="button button--secondary"
-            (click)="cancel()"
-          >
-            Cancelar proceso
-          </button>
-
-        </footer>
-
-      }
-
-
-      @if (isCompleted) {
-
-        <footer class="pipeline-footer pipeline-footer--completed">
-
-          <div class="pipeline-footer__notice">
-
-            <span class="pipeline-footer__check">
-              ✓
-            </span>
-
-            <span>
-              Auditoría procesada correctamente
-            </span>
-
-          </div>
-
-          <button
-            type="button"
-            class="button button--primary"
-            (click)="goToResult()"
-          >
-            Ver resultados
-            <span class="button__arrow">
-              →
-            </span>
-          </button>
-
-        </footer>
-
-      }
-
-    </section>
-
+<div class="contenido cuerpo">
+  @if (error(); as detalle) {
+    <div class="aviso aviso--error" role="alert">
+      <lucide-icon [img]="iconos.CircleAlert" [size]="19" aria-hidden="true" />
+      {{ detalle }}
+    </div>
+    <div class="acciones">
+      <button type="button" class="btn btn--principal" (click)="iniciar()">Volver a intentar</button>
+      <a class="btn" routerLink="/audit/new">Cambiar archivos</a>
+    </div>
   }
 
-</section>
+  <ol>
+    @for (etapa of etapas; track etapa.id; let i = $index) {
+      @let hecha = estado() === 'completada' || i < etapaActual();
+      @let activa = !hecha && i === etapaActual();
+      <li [class.hecha]="hecha" [class.activa]="activa" [attr.aria-current]="activa ? 'step' : null">
+        <span class="marca" aria-hidden="true">
+          @if (hecha) {
+            <lucide-icon [img]="iconos.Check" [size]="16" [strokeWidth]="2.75" />
+          } @else if (activa && estado() === 'error') {
+            <lucide-icon class="fallo" [img]="iconos.CircleAlert" [size]="20" />
+          } @else if (activa) {
+            <lucide-icon class="gira" [img]="iconos.LoaderCircle" [size]="20" />
+          }
+        </span>
+        <strong>{{ etapa.titulo }}</strong>
+        <span>{{ etapa.descripcion }}</span>
+      </li>
+    }
+  </ol>
+
+  @if (estado() === 'procesando') {
+    <div class="acciones">
+      <button type="button" class="btn" (click)="salir()">
+        {{ cargaId() ? 'Dejar en segundo plano' : 'Cancelar subida' }}
+      </button>
+      @if (cargaId()) {
+        <p>Puedes salir: la auditoría sigue en el servidor y aparecerá en Auditorías.</p>
+      }
+    </div>
+  }
+</div>
