@@ -12,6 +12,9 @@ services:
       - "127.0.0.1:8001:8000"
     env_file:
       - .env
+    volumes:
+      # Pesos del cross-encoder pairwise (~485 MB): persisten entre recreaciones
+      - api-pairwise:/opt/auditor/others/data/cups_retrieval/pairwise_definitivo/modelo
     networks:
       - edge
     healthcheck:
@@ -25,3 +28,6 @@ networks:
   edge:
     external: true
     name: proovian_edge
+
+volumes:
+  api-pairwise:
