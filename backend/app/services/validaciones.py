@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 
-from sqlalchemy import func, or_
+from sqlalchemy import false, func, or_
 from sqlalchemy.orm import Session
 
 from app.models.carga import Carga
@@ -301,18 +301,25 @@ def listar_todas_validaciones(
     )
 
 
-def obtener_resumen(db: Session, carga_id: str | None = None) -> ResumenValidaciones:
+def obtener_resumen(
+    db: Session, carga_id: str | None = None, todas_cargas: bool = False
+) -> ResumenValidaciones:
     """KPIs de validaciones.
 
     - Con ``carga_id``: solo esa carga.
-    - Sin ``carga_id``: todas las cargas (totales globales del dashboard).
+    - Sin ``carga_id`` (por defecto): solo la carga activa.
+    - Sin ``carga_id`` y ``todas_cargas=True``: suma de todas las cargas.
     """
     consulta = db.query(Validacion)
+    activa = carga_id or obtener_id_carga_activa(db)
     if carga_id:
         consulta = consulta.filter(Validacion.carga_id == carga_id)
-        activa = carga_id
-    else:
-        activa = obtener_id_carga_activa(db)
+    elif not todas_cargas:
+        if activa:
+            consulta = consulta.filter(Validacion.carga_id == activa)
+        else:
+            # Sin carga activa no hay nada que mostrar: nunca sumar todas.
+            consulta = consulta.filter(false())
 
     total = consulta.count()
     inconsistencias = consulta.filter(_tiene_alguna_inconsistencia()).count()

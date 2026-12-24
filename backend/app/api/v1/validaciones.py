@@ -167,12 +167,15 @@ def listar_validaciones(
 def resumen_validaciones(
     carga_id: str | None = Query(
         None,
-        description="Si se omite, agrega KPIs de TODAS las cargas (dashboard). "
-        "Si se indica, limita a esa carga.",
+        description="Si se indica, limita a esa carga. Si se omite, usa la carga activa.",
+    ),
+    todas_cargas: bool = Query(
+        False,
+        description="Con true y sin carga_id, agrega KPIs de TODAS las cargas.",
     ),
     db: Session = Depends(obtener_sesion_bd),
 ) -> ResumenValidaciones:
-    return obtener_resumen(db, carga_id=carga_id)
+    return obtener_resumen(db, carga_id=carga_id, todas_cargas=todas_cargas)
 
 
 def _preparar_registros_export(records: list[dict]) -> None:
