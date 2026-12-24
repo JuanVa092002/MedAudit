@@ -76,3 +76,6 @@ Thumbs.db
 # Generado en build / start
 /public/config.json
 /proxy.conf.json
+
+# Caché de Firebase Hosting (cambia en cada despliegue)
+.firebase/
