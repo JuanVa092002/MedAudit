@@ -57,6 +57,7 @@ class Configuracion(BaseSettings):
         "http://127.0.0.1:8080",
         "https://auditor-medico-kamui.vercel.app",
         "https://capstone-auditor-medico.vercel.app",
+        "https://med-audit.web.app",
     ]
 
     @field_validator("cors_origins", mode="before")
